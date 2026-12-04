@@ -1,0 +1,123 @@
+/* =====================================================================
+   TutorCircle - login.css
+   Extra styles for the interactive log in page (index.html only).
+   Same colours as the style guide; adds movement and hover effects.
+   ===================================================================== */
+
+/* ---------- Moving background ---------- */
+.auth-side::before, .auth-side::after { display: none; }
+.fx-blobs { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.fx-blobs span { position: absolute; border-radius: 50%; transition: transform .25s ease-out; }
+.fx-blobs .b1 { width: 460px; height: 460px; right: -170px; top: -160px; background: #1C3A66; animation: drift 14s ease-in-out infinite; }
+.fx-blobs .b2 { width: 280px; height: 280px; left: -120px; bottom: -130px; border: 42px solid #1C3A66; animation: drift 18s ease-in-out infinite reverse; }
+.fx-blobs .b3 { width: 120px; height: 120px; right: 18%; bottom: 14%; border: 2px dashed #2B4A78; animation: spin 30s linear infinite; }
+@keyframes drift { 0%, 100% { translate: 0 0; } 50% { translate: -24px 18px; } }
+@keyframes spin { to { rotate: 360deg; } }
+
+/* ---------- Headline ---------- */
+.auth-eyebrow { display: inline-flex; align-items: center; gap: 8px; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; position: relative; }
+.live-dot::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #4ADE80; animation: ping 1.6s ease-out infinite; }
+@keyframes ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+
+.auth-hero h1 { font-size: 46px; }
+.auth-hero h1 .rotator { color: #6FA8EC; }
+.auth-hero h1 em { font-style: normal; color: var(--white); }
+.caret { display: inline-block; width: 3px; height: .9em; background: #6FA8EC; margin: 0 2px -0.08em; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- Live counters ---------- */
+.stats { display: flex; gap: 12px; margin-top: 26px; }
+.stat { flex: 1; border: 1px solid #2B4A78; border-radius: var(--radius); padding: 12px 14px; background: rgba(18, 42, 79, .6);
+  transition: transform .2s, border-color .2s, background-color .2s; cursor: default; }
+.stat:hover { transform: translateY(-4px); border-color: var(--sky); background: #1C3A66; }
+.stat b { display: block; font-size: 26px; line-height: 1; color: var(--white); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12px; color: #B7C4DA; }
+
+/* ---------- Topic pills ---------- */
+.try-label { margin-top: 26px; font-size: 13px; color: #C9D2E0; font-weight: 600; }
+.topic-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.topic-pill { border: 1px solid #2B4A78; background: transparent; color: #DCE4F0; border-radius: var(--radius-badge);
+  padding: 6px 12px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all .18s; animation: pv-pop .5s ease-out both; }
+.topic-pill:hover { border-color: var(--sky); color: var(--white); transform: translateY(-2px); }
+.topic-pill.on { background: var(--sky); border-color: var(--sky); color: var(--white); }
+
+/* ---------- Preview card (tilts with the mouse) ---------- */
+.auth-preview { margin: 34px 0 0; height: 300px; perspective: 900px; }
+.pv-card { transform-style: preserve-3d; transition: transform .15s ease-out, opacity .25s; will-change: transform; }
+.pv-card.swap { opacity: 0; transform: translateY(8px) scale(.98); }
+.pv-btn { display: block; width: 100%; border: none; cursor: pointer; position: relative; overflow: hidden; transition: background-color .2s, transform .1s; font-family: inherit; }
+.pv-btn:hover { background: var(--navy-hover); }
+.pv-btn.done { background: var(--green); }
+.pv-btn.full { background: var(--muted); }
+.pv-bar span { transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.pv-places { transition: background-color .3s, color .3s; }
+.pv-places.ok { background: var(--green-bg); color: var(--green); }
+.pv-places.none { background: var(--red-bg); color: var(--red); }
+.pv-note { font-size: 11px; color: var(--muted); text-align: center; margin-top: 6px; }
+.pv-toast { top: 236px; animation: pv-pop .4s ease-out both; }
+.pv-chip { animation: pv-pop .6s ease-out .9s both, bob 4s ease-in-out 1.5s infinite; }
+@keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+
+/* Ripple + confetti */
+.ripple { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .45); transform: scale(0); animation: ripple .6s ease-out; pointer-events: none; }
+@keyframes ripple { to { transform: scale(4); opacity: 0; } }
+.confetti { position: fixed; width: 8px; height: 12px; pointer-events: none; z-index: 50; border-radius: 2px; }
+
+/* ---------- Right side: form ---------- */
+.auth-main { position: relative; }
+.auth-card { animation: card-in .6s cubic-bezier(.2, .8, .2, 1) both; transition: border-color .2s; }
+.auth-card:focus-within { border-color: var(--sky); }
+@keyframes card-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.auth-card.shake { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+.auth-card .tabs { position: relative; }
+.auth-card .tab { border-bottom-color: transparent !important; transition: color .2s; }
+.tab-ink { position: absolute; bottom: -1px; height: 2px; background: var(--sky); transition: left .3s cubic-bezier(.2, .8, .2, 1), width .3s; }
+.auth-card form:not([hidden]) { animation: pv-pop .35s ease-out both; }
+.auth-card input { transition: border-color .2s, outline-color .2s, transform .15s; }
+.auth-card input:focus { transform: translateY(-1px); }
+.auth-card .btn { position: relative; overflow: hidden; transition: background-color .2s, transform .1s; }
+.auth-card .btn:hover { transform: translateY(-1px); }
+.auth-card .btn:active { transform: scale(.98); }
+.auth-card .option { transition: border-color .2s, background-color .2s, transform .15s; }
+.auth-card .option:hover { transform: translateY(-2px); }
+
+/* Password strength meter */
+.strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
+.strength span { height: 4px; border-radius: 2px; background: var(--border); transition: background-color .25s; }
+.strength[data-level="1"] span:nth-child(-n+1) { background: var(--red); }
+.strength[data-level="2"] span:nth-child(-n+2) { background: #D98E04; }
+.strength[data-level="3"] span:nth-child(-n+3) { background: var(--sky); }
+.strength[data-level="4"] span { background: var(--green); }
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  .auth-preview, .fx-blobs, .try-label, .topic-pills { display: none; }
+  .stats { margin-top: 16px; }
+  .stat { padding: 8px 10px; }
+  .stat b { font-size: 20px; }
+  .auth-hero h1 { font-size: 30px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-blobs span, .live-dot::after, .caret, .pv-chip, .auth-card, .topic-pill { animation: none !important; }
+}
+
+/* Fixes + right-side background */
+.pv-toast[hidden] { display: none; }
+.auth-main { background-image: radial-gradient(#D5DEEB 1px, transparent 1px); background-size: 22px 22px; }
+.greet { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.wave { display: inline-block; transform-origin: 70% 70%; animation: wave 2.4s ease-in-out 1s 2; }
+@keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-8deg); } }
+
+/* ---------- Simple left panel ---------- */
+.fx-blobs .b3 { display: none; }
+.auth-hero { max-width: 560px; }
+.auth-hero h1 { font-size: 60px; line-height: 1.05; letter-spacing: -0.03em; }
+.auth-hero .auth-lead { font-size: 18px; margin-top: 20px; max-width: 420px; }
+.auth-hero > * { animation: pv-pop .7s cubic-bezier(.2, .8, .2, 1) both; }
+.auth-hero h1 { animation-delay: .1s; }
+.auth-hero .auth-lead { animation-delay: .25s; }
+@media (max-width: 760px) { .auth-hero h1 { font-size: 34px; } .auth-hero .auth-lead { font-size: 15px; } }

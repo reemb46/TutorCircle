@@ -8,30 +8,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/nano.css">
+  <link rel="stylesheet" href="css/login.css">
 </head>
 <body>
   <div class="auth">
-    <!-- Left panel -->
-    <section class="auth-side">
+    <!-- Left panel (interactive: see js/pages/login-fx.js) -->
+    <section class="auth-side" id="auth-side">
+      <div class="fx-blobs" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
       <div class="brand">
         <span class="brand-logo">TC</span>
         <span class="brand-name">TutorCircle</span>
       </div>
       <div class="auth-hero">
-        <svg viewBox="0 0 360 200" aria-hidden="true">
-          <rect x="20" y="40" width="320" height="140" rx="6" fill="#1C3A66"/>
-          <rect x="44" y="64" width="150" height="10" rx="5" fill="#3B82D6"/>
-          <rect x="44" y="86" width="110" height="8" rx="4" fill="#52607A"/>
-          <rect x="44" y="104" width="130" height="8" rx="4" fill="#52607A"/>
-          <rect x="44" y="136" width="90" height="24" rx="6" fill="#3B82D6"/>
-          <circle cx="250" cy="96" r="26" fill="#E1ECF9"/>
-          <circle cx="292" cy="118" r="20" fill="#3B82D6"/>
-          <circle cx="226" cy="140" r="16" fill="#D5DEEB"/>
-          <circle cx="300" cy="40" r="12" fill="#3B82D6"/>
-          <circle cx="40" cy="30" r="8" fill="#E1ECF9"/>
-        </svg>
-        <h1>Find a peer tutor, join a session, keep learning.</h1>
-        <p>Book group or 1-to-1 sessions with approved peer tutors at your university.</p>
+        <p class="auth-eyebrow"><span class="live-dot"></span>Peer tutoring at AUBH</p>
+        <h1>Stuck on <span class="rotator">anything</span>?<br><em>Learn it with a peer.</em></h1>
+        <p class="auth-lead">Book a session with a student who has already aced the course.</p>
       </div>
       <div class="auth-foot">American University of Bahrain · Peer tutoring</div>
     </section>
@@ -42,12 +34,14 @@
         <div class="tabs">
           <button class="tab" data-tab="login">Log in</button>
           <button class="tab" data-tab="signup">Sign up</button>
+          <span class="tab-ink" id="tab-ink"></span>
         </div>
 
         <div id="alert"></div>
 
         <!-- Log in form -->
         <form id="login-form" novalidate>
+          <p class="greet" id="greet"><span class="wave">👋</span><span>Hello there</span></p>
           <h2 class="mb-16">Welcome back</h2>
           <div class="field">
             <label for="login-email">University email</label>
@@ -81,7 +75,8 @@
               <input type="password" id="su-password" placeholder="At least 8 characters" autocomplete="new-password">
               <button type="button" class="show-pass" data-target="su-password" aria-label="Show password">Show</button>
             </div>
-            <p class="hint">8 to 64 characters, with at least one letter and one number.</p>
+            <div class="strength" id="strength"><span></span><span></span><span></span><span></span></div>
+            <p class="hint" id="strength-text">8 to 64 characters, with at least one letter and one number.</p>
           </div>
           <div class="field">
             <label for="su-confirm">Confirm password</label>
@@ -113,5 +108,7 @@
   <script src="js/insights.js"></script>
   <script src="js/layout.js"></script>
   <script src="js/pages/login.js"></script>
+  <script src="js/pages/login-fx.js"></script>
+  <script src="js/nano.js"></script>
 </body>
 </html>

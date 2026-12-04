@@ -1,0 +1,226 @@
+/* =====================================================================
+   TutorCircle - nano.css
+   Styles for Nano, the help bot (js/nano.js).
+   Four looks: navy (default), friendly, midnight, drawer.
+   Change the look from the palette button inside the chat.
+   ===================================================================== */
+
+.nano {
+  --n-accent: #122A4F; --n-accent-2: #3B82D6; --n-panel: #FFFFFF; --n-body: #F5F8FC;
+  --n-head: #122A4F; --n-head-text: #FFFFFF; --n-head-muted: #C9D2E0;
+  --n-bot: #FFFFFF; --n-bot-text: #0E1C33; --n-bot-border: #D5DEEB;
+  --n-user: #122A4F; --n-user-text: #FFFFFF;
+  --n-text: #0E1C33; --n-muted: #52607A; --n-border: #D5DEEB;
+  --n-chip: #E1ECF9; --n-chip-text: #122A4F;
+  --n-robot-head: #122A4F; --n-robot-face: #E1ECF9; --n-robot-eye: #122A4F; --n-robot-accent: #3B82D6;
+  --n-radius: 14px; --n-bubble-radius: 14px;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  position: fixed; right: 22px; bottom: 22px; z-index: 1000; font-size: 14px; color: var(--n-text);
+}
+.nano *, .nano *::before, .nano *::after { box-sizing: border-box; }
+.nano [hidden] { display: none !important; }
+
+/* ---------- Robot face ---------- */
+.nano-robot { display: block; width: 100%; height: 100%; overflow: visible; }
+.nano-robot .r-head { fill: var(--n-robot-head); }
+.nano-robot .r-face { fill: var(--n-robot-face); }
+.nano-robot .r-eye { fill: var(--n-robot-eye); transform-origin: center; transform-box: fill-box; animation: nano-blink 4.5s infinite; }
+.nano-robot .r-mouth { fill: none; stroke: var(--n-robot-eye); stroke-width: 2.6; stroke-linecap: round; }
+.nano-robot .r-stroke { stroke: var(--n-robot-head); stroke-width: 3; stroke-linecap: round; }
+.nano-robot .r-antenna { fill: var(--n-robot-accent); }
+.nano-robot .r-ear, .nano-robot .r-neck { fill: var(--n-robot-accent); }
+@keyframes nano-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.nano.thinking .r-antenna, .nano.listening .r-antenna, .nano.speaking .r-antenna { animation: nano-glow .8s ease-in-out infinite alternate; }
+@keyframes nano-glow { from { fill: var(--n-robot-accent); } to { fill: #4ADE80; } }
+.nano.speaking .head-bot .r-mouth { animation: nano-talk .25s ease-in-out infinite alternate; transform-origin: center; transform-box: fill-box; }
+@keyframes nano-talk { to { transform: scaleY(2.2); } }
+
+/* ---------- Launcher button ---------- */
+.nano-launch {
+  width: 64px; height: 64px; border-radius: 50%; border: none; cursor: pointer; padding: 10px 10px 8px;
+  background: var(--n-accent); position: relative; display: block;
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), background-color .2s;
+  animation: nano-float 3.4s ease-in-out infinite;
+  --n-robot-head: #FFFFFF; --n-robot-face: var(--n-accent); --n-robot-eye: #FFFFFF;
+}
+.nano-launch:hover { transform: scale(1.08) rotate(-4deg); }
+.nano-launch:focus-visible { outline: 3px solid var(--n-accent-2); outline-offset: 3px; }
+.nano-launch-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--n-accent-2); animation: nano-ring 2.4s ease-out infinite; pointer-events: none; }
+.nano.open .nano-launch { animation: none; transform: scale(.9); }
+.nano.open .nano-launch-ring { display: none; }
+@keyframes nano-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+@keyframes nano-ring { from { transform: scale(1); opacity: .8; } to { transform: scale(1.5); opacity: 0; } }
+
+/* Speech bubble next to the button */
+.nano-hint {
+  position: absolute; right: 74px; bottom: 14px; white-space: nowrap; background: var(--n-panel); color: var(--n-text);
+  border: 1px solid var(--n-border); border-radius: 14px 14px 4px 14px; padding: 9px 30px 9px 14px; font-size: 13px; cursor: pointer;
+  opacity: 0; transform: translateX(10px) scale(.95); transition: opacity .3s, transform .3s; pointer-events: none;
+}
+.nano-hint.show { opacity: 1; transform: none; pointer-events: auto; }
+.nano-hint button { position: absolute; right: 6px; top: 5px; border: none; background: none; color: var(--n-muted); font-size: 16px; cursor: pointer; line-height: 1; }
+
+/* ---------- Panel ---------- */
+.nano-panel {
+  position: absolute; right: 0; bottom: 78px; width: 380px; height: min(600px, calc(100vh - 120px));
+  background: var(--n-panel); border: 1px solid var(--n-border); border-radius: var(--n-radius);
+  display: flex; flex-direction: column; overflow: hidden;
+  transform-origin: bottom right; opacity: 0; transform: translateY(16px) scale(.96);
+  transition: opacity .2s ease, transform .25s cubic-bezier(.2, .8, .2, 1);
+  box-shadow: 0 18px 50px rgba(14, 28, 51, .18);
+}
+.nano.open .nano-panel { opacity: 1; transform: none; }
+
+.nano-head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; background: var(--n-head); color: var(--n-head-text); }
+.nano-avatar { width: 40px; height: 40px; border-radius: 12px; background: var(--n-robot-face); padding: 4px 5px 3px; flex-shrink: 0; }
+.nano-title { flex: 1; min-width: 0; line-height: 1.2; }
+.nano-title strong { display: block; font-size: 16px; }
+.nano-title span { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--n-head-muted); }
+.nano-title em { font-style: normal; }
+.nano-online { width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; display: inline-block; }
+.nano-icon { width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: var(--n-head-text); cursor: pointer; display: grid; place-items: center; opacity: .85; transition: background-color .15s, opacity .15s; }
+.nano-icon:hover { background: rgba(255, 255, 255, .14); opacity: 1; }
+.nano-icon.on { background: rgba(255, 255, 255, .2); opacity: 1; }
+.nano-icon svg { width: 18px; height: 18px; fill: currentColor; }
+
+.nano-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-bottom: 1px solid var(--n-border); background: var(--n-panel); }
+.nano-themes button { display: flex; align-items: center; gap: 8px; border: 1px solid var(--n-border); background: var(--n-panel); color: var(--n-text); border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+.nano-themes button:hover { border-color: var(--n-accent-2); }
+.nano-themes span { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
+.sw-navy span { background: #122A4F; } .sw-friendly span { background: #3B82D6; }
+.sw-midnight span { background: #0B1424; border: 2px solid #6FA8EC; } .sw-drawer span { background: linear-gradient(90deg, #E1ECF9 50%, #122A4F 50%); }
+
+.nano-body { flex: 1; overflow-y: auto; padding: 16px 14px 8px; background: var(--n-body); display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
+.nano-msg { display: flex; gap: 8px; align-items: flex-end; animation: nano-in .3s cubic-bezier(.2, .8, .2, 1) both; max-width: 100%; }
+.nano-msg.user { justify-content: flex-end; }
+@keyframes nano-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.nano-mini { width: 26px; height: 26px; border-radius: 8px; background: var(--n-robot-face); padding: 2px 3px 1px; flex-shrink: 0; }
+.nano-bubble { padding: 10px 13px; border-radius: var(--n-bubble-radius); line-height: 1.5; max-width: 86%; overflow-wrap: anywhere; }
+.nano-msg.bot .nano-bubble { background: var(--n-bot); color: var(--n-bot-text); border: 1px solid var(--n-bot-border); border-bottom-left-radius: 4px; }
+.nano-msg.user .nano-bubble { background: var(--n-user); color: var(--n-user-text); border-bottom-right-radius: 4px; }
+.nano-bubble a { color: var(--n-accent-2); font-weight: 600; }
+.nano-msg.user .nano-bubble a { color: inherit; }
+.nano-after { margin-top: 8px; font-size: 13px; }
+
+/* Result cards */
+.nano-cards { display: grid; gap: 8px; margin-top: 10px; }
+.nano-card { display: grid; gap: 2px; text-decoration: none; color: var(--n-text); border: 1px solid var(--n-border); border-left: 3px solid var(--n-accent-2);
+  background: var(--n-panel); border-radius: 10px; padding: 9px 11px; transition: transform .15s, border-color .15s; }
+.nano-card:hover { transform: translateX(3px); border-color: var(--n-accent-2); }
+.nano-card .nc-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.nano-card b { font-size: 13px; color: var(--n-text); }
+.nano-card em { font-style: normal; font-size: 11px; font-weight: 600; white-space: nowrap; background: #DDF1E4; color: #1E6B3A; border-radius: 10px; padding: 1px 8px; }
+.nano-card em.full { background: #FBF0CC; color: #7A5A00; }
+.nano-card.tutor em { background: var(--n-chip); color: var(--n-chip-text); }
+.nano-card .nc-sub { font-size: 12px; color: var(--n-accent-2); font-weight: 600; }
+.nano-card .nc-meta { font-size: 12px; color: var(--n-muted); }
+
+/* Typing dots */
+.nano-dots { display: inline-flex; gap: 4px; padding: 3px 0; }
+.nano-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--n-muted); animation: nano-dot 1s infinite; }
+.nano-dots i:nth-child(2) { animation-delay: .15s; } .nano-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes nano-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+/* Suggestion chips */
+.nano-chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 14px 4px; background: var(--n-body); }
+.nano-chips:empty { display: none; }
+.nano-chips button { border: 1px solid transparent; background: var(--n-chip); color: var(--n-chip-text); border-radius: 16px; padding: 6px 11px;
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; animation: nano-in .3s both; transition: border-color .15s, transform .15s; }
+.nano-chips button:hover { border-color: var(--n-accent-2); transform: translateY(-1px); }
+
+/* Input */
+.nano-input { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--n-border); background: var(--n-panel); }
+.nano-input input { flex: 1; min-width: 0; border: 1px solid var(--n-border); border-radius: 20px; padding: 10px 14px; font: inherit; background: var(--n-body); color: var(--n-text); }
+.nano-input input:focus { outline: 2px solid var(--n-accent-2); outline-offset: -1px; border-color: transparent; }
+.nano-input input::placeholder { color: var(--n-muted); }
+.nano-mic, .nano-send { width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer; display: grid; place-items: center; flex-shrink: 0; transition: transform .15s, background-color .15s; }
+.nano-mic { background: var(--n-chip); color: var(--n-chip-text); }
+.nano-mic.unsupported { opacity: .55; }
+.nano-send { background: var(--n-accent); color: #fff; }
+.nano-mic:hover, .nano-send:hover { transform: scale(1.08); }
+.nano-mic svg, .nano-send svg { width: 19px; height: 19px; fill: currentColor; }
+.nano.listening .nano-mic { background: #DC2626; color: #fff; }
+.nano-foot { text-align: center; font-size: 11px; color: var(--n-muted); padding: 0 0 8px; background: var(--n-panel); }
+
+/* ---------- Voice mode overlay ---------- */
+.nano-voice { position: absolute; inset: 0; z-index: 3; background: var(--n-head); color: var(--n-head-text);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; animation: nano-in .25s both; }
+.nano-voice-bot { position: relative; width: 120px; height: 120px; display: grid; place-items: center; margin-bottom: 14px; }
+.nano-voice-bot .nano-robot { width: 96px; height: 96px; position: relative; z-index: 1; --n-robot-head: #FFFFFF; --n-robot-face: var(--n-head); --n-robot-eye: #FFFFFF; animation: nano-float 2s ease-in-out infinite; }
+.vr { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--n-accent-2); animation: nano-ring 2s ease-out infinite; }
+.vr.r2 { animation-delay: .6s; } .vr.r3 { animation-delay: 1.2s; }
+.nano-voice-state { font-size: 20px; font-weight: 700; }
+.nano-voice-text { font-size: 14px; color: var(--n-head-muted); min-height: 42px; max-width: 290px; }
+.nano-bars { display: flex; gap: 5px; align-items: center; height: 36px; }
+.nano-bars i { width: 5px; border-radius: 3px; background: var(--n-accent-2); animation: nano-bar 1s ease-in-out infinite; }
+.nano-bars i:nth-child(1) { animation-delay: -.9s; } .nano-bars i:nth-child(2) { animation-delay: -.7s; } .nano-bars i:nth-child(3) { animation-delay: -.5s; }
+.nano-bars i:nth-child(4) { animation-delay: -.3s; } .nano-bars i:nth-child(5) { animation-delay: -.6s; } .nano-bars i:nth-child(6) { animation-delay: -.2s; } .nano-bars i:nth-child(7) { animation-delay: -.8s; }
+@keyframes nano-bar { 0%, 100% { height: 8px; } 50% { height: 34px; } }
+.nano-voice-stop { margin-top: 12px; border: 1px solid rgba(255, 255, 255, .5); background: transparent; color: inherit; border-radius: 20px; padding: 8px 26px; font: inherit; font-weight: 600; cursor: pointer; }
+.nano-voice-stop:hover { background: rgba(255, 255, 255, .12); }
+
+/* =====================================================================
+   Theme 2: Friendly light (sky blue, very round)
+   ===================================================================== */
+.nano[data-theme="friendly"] {
+  --n-accent: #3B82D6; --n-accent-2: #3B82D6; --n-head: #E1ECF9; --n-head-text: #122A4F; --n-head-muted: #52607A;
+  --n-user: #3B82D6; --n-body: #FFFFFF; --n-bot: #F1F6FD; --n-bot-border: #F1F6FD;
+  --n-robot-head: #3B82D6; --n-robot-face: #FFFFFF; --n-robot-eye: #122A4F; --n-robot-accent: #FBBF24;
+  --n-radius: 24px; --n-bubble-radius: 20px;
+}
+.nano[data-theme="friendly"] .nano-icon:hover, .nano[data-theme="friendly"] .nano-icon.on { background: rgba(18, 42, 79, .08); }
+.nano[data-theme="friendly"] .nano-avatar { background: #FFFFFF; border-radius: 50%; }
+.nano[data-theme="friendly"] .nano-mini { border-radius: 50%; background: #E1ECF9; }
+.nano[data-theme="friendly"] .nano-voice { background: #E1ECF9; color: #122A4F; }
+.nano[data-theme="friendly"] .nano-voice-bot .nano-robot { --n-robot-head: #3B82D6; --n-robot-face: #FFFFFF; --n-robot-eye: #122A4F; }
+.nano[data-theme="friendly"] .nano-voice-stop { border-color: #3B82D6; }
+.nano[data-theme="friendly"] .nano-launch { --n-robot-head: #FFFFFF; --n-robot-face: #3B82D6; --n-robot-eye: #FFFFFF; }
+
+/* =====================================================================
+   Theme 3: Midnight (dark)
+   ===================================================================== */
+.nano[data-theme="midnight"] {
+  --n-accent: #3B82D6; --n-accent-2: #6FA8EC; --n-panel: #0E1C33; --n-body: #0B1424;
+  --n-head: #0E1C33; --n-head-text: #FFFFFF; --n-head-muted: #8FA3C2;
+  --n-bot: #16263F; --n-bot-text: #E6EDF7; --n-bot-border: #22375A; --n-user: #3B82D6;
+  --n-text: #E6EDF7; --n-muted: #8FA3C2; --n-border: #22375A; --n-chip: #16263F; --n-chip-text: #A9C8F0;
+  --n-robot-head: #6FA8EC; --n-robot-face: #0B1424; --n-robot-eye: #6FA8EC; --n-robot-accent: #4ADE80;
+}
+.nano[data-theme="midnight"] .nano-head { border-bottom: 1px solid #22375A; }
+.nano[data-theme="midnight"] .nano-launch { background: #0E1C33; border: 2px solid #6FA8EC; --n-robot-head: #6FA8EC; --n-robot-face: #0E1C33; --n-robot-eye: #6FA8EC; }
+.nano[data-theme="midnight"] .nano-card em { background: #133A2A; color: #6EE7A0; }
+.nano[data-theme="midnight"] .nano-card em.full { background: #3A2F0E; color: #F5CF5B; }
+.nano[data-theme="midnight"] .nano-voice { background: #0B1424; }
+.nano[data-theme="midnight"] .nano-voice-bot .nano-robot { --n-robot-head: #6FA8EC; --n-robot-face: #0B1424; --n-robot-eye: #6FA8EC; }
+.nano[data-theme="midnight"] .nano-panel { box-shadow: 0 18px 60px rgba(0, 0, 0, .45); }
+
+/* =====================================================================
+   Theme 4: Side drawer (full-height panel on the right)
+   ===================================================================== */
+.nano[data-theme="drawer"] .nano-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; height: 100vh; width: 400px; border-radius: 0; border-width: 0 0 0 1px;
+  transform: translateX(100%); opacity: 1; transform-origin: right; box-shadow: -10px 0 40px rgba(14, 28, 51, .15);
+}
+.nano[data-theme="drawer"].open .nano-panel { transform: none; }
+.nano[data-theme="drawer"].open .nano-launch, .nano[data-theme="drawer"].open .nano-hint { opacity: 0; pointer-events: none; }
+.nano[data-theme="drawer"] { --n-head: #FFFFFF; --n-head-text: #0E1C33; --n-head-muted: #52607A; --n-body: #FFFFFF; --n-bot: #F5F8FC; --n-bot-border: #F5F8FC; }
+.nano[data-theme="drawer"] .nano-head { border-bottom: 1px solid var(--n-border); padding: 18px 14px 18px 18px; }
+.nano[data-theme="drawer"] .nano-icon:hover, .nano[data-theme="drawer"] .nano-icon.on { background: #F1F5FB; }
+.nano[data-theme="drawer"] .nano-avatar { background: #122A4F; --n-robot-head: #FFFFFF; --n-robot-face: #122A4F; --n-robot-eye: #FFFFFF; }
+.nano[data-theme="drawer"] .nano-voice { background: #122A4F; color: #FFFFFF; --n-head-muted: #C9D2E0; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 560px) {
+  .nano { right: 14px; bottom: 14px; }
+  .nano-launch { width: 56px; height: 56px; }
+  .nano-panel, .nano[data-theme="drawer"] .nano-panel { position: fixed; inset: 0; width: 100%; height: 100%; border-radius: 0; border: none; }
+  .nano.open .nano-launch { display: none; }
+  .nano-hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nano *, .nano-launch { animation: none !important; transition: none !important; }
+}
+
+@media print { .nano { display: none; } }
+.nano-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
