@@ -34,15 +34,21 @@ function saveTutorProfile(tutorId, subjects, topicTags, experience, availability
   requireSelf(user, tutorId);
 
   subjects = [...new Set(subjects || [])];
-  if (subjects.length === 0) throw new Error('Add at least one subject you can teach.');
+  if (subjects.length === 0) throw fieldError('subjects', 'Add at least one subject you can teach.');
   subjects.forEach(code => {
-    if (!SUBJECTS[code]) throw new Error(`${code} is not a subject offered at the university.`);
+    if (!SUBJECTS[code]) throw fieldError('subjects', `${code} is not a subject offered at the university.`);
     const tags = (topicTags[code] || []).map(t => t.trim()).filter(Boolean);
-    if (tags.length === 0) throw new Error(`Add at least one topic tag for ${code}.`);
+    if (tags.length === 0) throw fieldError('topics', `Add at least one topic tag for ${code}.`);
+    if (tags.length > 10) throw fieldError('topics', `Add 10 topic tags at most for ${code}.`);
+    if (tags.some(t => t.length > 40)) throw fieldError('topics', 'Each topic tag must be 40 characters or less.');
   });
-  if (!experience || !experience.trim()) throw new Error('Describe your tutoring experience.');
+  if (extra.formats !== undefined && extra.formats.length === 0) throw fieldError('formats', 'Choose at least one way you teach (group, 1-to-1, in person or online).');
+  if (!experience || !experience.trim()) throw fieldError('experience', 'Describe your tutoring experience.');
+  if (experience.trim().length < 10) throw fieldError('experience', 'Describe your experience in at least 10 characters.');
+  if (experience.trim().length > 1000) throw fieldError('experience', 'Keep your experience under 1000 characters.');
+  if (extra.programme !== undefined && extra.programme.trim().length > 80) throw fieldError('programme', 'The programme name must be 80 characters or less.');
   const slots = Object.values(availability || {}).flat();
-  if (slots.length === 0) throw new Error('Choose at least one time you are available.');
+  if (slots.length === 0) throw fieldError('availability', 'Choose at least one time you are available.');
 
   const db = loadDB();
   let profile = db.tutorProfiles.find(p => p.tutorId === tutorId);

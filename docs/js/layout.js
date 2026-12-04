@@ -166,15 +166,77 @@ function clearAlert(container) {
   container.innerHTML = '';
 }
 
+// Marks the form field that caused an error (red border) and puts the cursor in it.
+// fields maps an error's field name to a CSS selector, e.g. { email: '#login-email' }.
+// Without a map, the element with data-field="<name>" is used.
+function markInvalid(field, fields = {}) {
+  document.querySelectorAll('.invalid').forEach(el => {
+    el.classList.remove('invalid');
+    el.removeAttribute('aria-invalid');
+  });
+  if (!field) return;
+  const el = document.querySelector(fields[field] || `[data-field="${field}"]`);
+  if (!el) return;
+  el.classList.add('invalid');
+  el.setAttribute('aria-invalid', 'true');
+  if (typeof el.focus === 'function') el.focus();
+}
+
 // Runs an action; shows its error message instead of crashing
-function tryAction(action, alertBox, successMessage) {
+function tryAction(action, alertBox, successMessage, fields = {}) {
   try {
     const result = action();
+    markInvalid(null);
     if (successMessage) showAlert(alertBox, successMessage, 'success');
     else clearAlert(alertBox);
     return result ?? true;
   } catch (err) {
     showAlert(alertBox, err.message, 'error');
+    markInvalid(err.field, fields);
+    if (alertBox && alertBox.scrollIntoView && !err.field) alertBox.scrollIntoView({ block: 'nearest' });
     return false;
   }
+}
+
+// Remove the red border as soon as the user starts fixing the field
+document.addEventListener('input', e => {
+  if (e.target.classList && e.target.classList.contains('invalid')) {
+    e.target.classList.remove('invalid');
+    e.target.removeAttribute('aria-invalid');
+  }
+});
+
+// Safety net: an unexpected error shows a message instead of a broken page
+window.addEventListener('error', () => {
+  const box = document.getElementById('alert');
+  if (box) showAlert(box, 'Something went wrong. Refresh the page and try again – your saved data is safe.');
+});
+
+// "Sun 18 Oct, 4:00 PM"
+function fmtDeadline(date) {
+  return `${fmtDate(date.toISOString())}, ${fmtTime(date)}`;
+}
+
+// Reads a chosen file so it can be saved and downloaded later.
+// Returns a promise of { name, size, type, dataUrl }.
+// Too-big files are not read (fileInfo() then shows the size error).
+function readFileForUpload(file) {
+  return new Promise(resolve => {
+    if (!file) return resolve(null);
+    const info = { name: file.name, size: file.size, type: file.type, dataUrl: '' };
+    if (file.size > MAX_FILE_SIZE || !file.size) return resolve(info);
+    const reader = new FileReader();
+    reader.onload = () => resolve({ ...info, dataUrl: reader.result });
+    reader.onerror = () => resolve(info);
+    reader.readAsDataURL(file);
+  });
+}
+
+// A download link for a saved file (or just its name if there is no copy)
+function fileLink(file) {
+  if (!file) return '';
+  const label = `${escapeHtml(file.name)} <span class="muted small">(${fmtSize(file.size)})</span>`;
+  return file.dataUrl
+    ? `<a class="file-link" href="${escapeHtml(file.dataUrl)}" download="${escapeHtml(file.name)}">${label}</a>`
+    : `<span>${label}</span>`;
 }

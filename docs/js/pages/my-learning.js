@@ -24,20 +24,25 @@
           <div class="row"><span class="file-icon"></span><strong>${escapeHtml(sub.title)}</strong></div>
           ${sub.comments.length ? '<span class="badge badge-green">Reviewed</span>' : '<span class="badge badge-amber">Waiting for tutor</span>'}
         </div>
-        <div class="small muted mt-16" style="margin-top:4px">${escapeHtml(sub.file.name)} · ${fmtSize(sub.file.size)} · submitted ${fmtShortDate(sub.submittedAt)} · ${escapeHtml(sub.sessionTitle)}</div>
+        <div class="small mt-16" style="margin-top:4px">${fileLink(sub.file)} <span class="muted">· submitted ${fmtShortDate(sub.submittedAt)} · ${escapeHtml(sub.sessionTitle)}</span>
+          ${sub.comments.length ? '' : `<button class="link-btn" data-delete-sub="${sub.id}">Delete</button>`}</div>
         ${sub.comments.map(c => `
           <div class="comment-box">
             <span class="avatar">${initials(c.tutorName)}</span>
             <div><strong>${escapeHtml(c.tutorName)}'s comment</strong><div>${escapeHtml(c.comment)}</div><div class="small muted">${fmtDateTime(c.at)}</div></div>
           </div>`).join('')}
       </div>`).join('') : '<p class="muted">No practice work submitted yet.</p>';
+    document.querySelectorAll('[data-delete-sub]').forEach(btn => btn.addEventListener('click', () => {
+      if (!confirm('Delete this submission?')) return;
+      if (tryAction(() => deleteSubmission(btn.dataset.deleteSub), alertBox, 'Submission deleted.')) renderSubmissions();
+    }));
   }
 
-  function setFile(file) {
-    chosenFile = file || null;
+  async function setFile(file) {
+    chosenFile = file ? await readFileForUpload(file) : null;
     $('#drop-text').innerHTML = chosenFile
       ? `Selected: <strong>${escapeHtml(chosenFile.name)}</strong> (${fmtSize(chosenFile.size)})`
-      : 'Drag a file here or <u>browse</u> (max 10 MB)';
+      : 'Drag a file here or <u>browse</u> (PDF, Word, PowerPoint, image, text or zip – max 2 MB)';
   }
 
   $('#practice-file').addEventListener('change', e => setFile(e.target.files[0]));
@@ -49,7 +54,8 @@
   $('#practice-form').addEventListener('submit', e => {
     e.preventDefault();
     const ok = tryAction(() => submitPractice($('#practice-session').value, user.id, chosenFile, $('#practice-title').value),
-      alertBox, 'Practice submitted. Your tutor was notified.');
+      alertBox, 'Practice submitted. Your tutor was notified.',
+      { file: '#dropzone', title: '#practice-title' });
     if (ok) {
       setFile(null);
       $('#practice-title').value = '';
@@ -93,7 +99,7 @@
       document.querySelectorAll('.rate').forEach(b => b.classList.toggle('on', Number(b.dataset.rate) <= rating));
     }));
     $('#send-feedback').addEventListener('click', () => {
-      if (tryAction(() => leaveFeedback(feedbackSessionId, user.id, rating, $('#fb-comment').value), alertBox, 'Thanks! Your feedback was sent.')) {
+      if (tryAction(() => leaveFeedback(feedbackSessionId, user.id, rating, $('#fb-comment').value), alertBox, 'Thanks! Your feedback was sent.', { rating: '#rating', feedback: '#fb-comment' })) {
         rating = 0;
         renderFeedback();
         renderHistory();
@@ -112,7 +118,8 @@
       <table class="table">
         <thead><tr><th>Session</th><th>Tutor</th><th>Date</th><th>Attendance</th><th>Feedback</th></tr></thead>
         <tbody>${history.map(h => {
-          const attendance = h.bookingStatus === 'cancelled' ? '<span class="badge badge-outline">Cancelled</span>'
+          const attendance = h.session.status === 'cancelled' ? '<span class="badge badge-outline">Session cancelled</span>'
+            : h.bookingStatus === 'cancelled' ? '<span class="badge badge-outline">You cancelled</span>'
             : h.attended === true ? '<span class="badge badge-green">Attended</span>'
             : h.attended === false ? '<span class="badge badge-red">Absent</span>'
             : '<span class="badge badge-amber">Not recorded</span>';
@@ -159,7 +166,7 @@
 
   $('#complaint-form').addEventListener('submit', e => {
     e.preventDefault();
-    if (tryAction(() => recordComplaint(user.id, $('#complaint-session').value, $('#complaint-text').value), alertBox, 'Your complaint was sent to the coordinators.')) {
+    if (tryAction(() => recordComplaint(user.id, $('#complaint-session').value, $('#complaint-text').value), alertBox, 'Your complaint was sent to the coordinators.', { session: '#complaint-session', complaint: '#complaint-text' })) {
       $('#complaint-text').value = '';
       renderComplaints();
     }

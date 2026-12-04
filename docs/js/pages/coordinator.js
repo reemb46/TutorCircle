@@ -159,8 +159,13 @@
   // ---------------- Demand insights (FR-17, FR-18) ----------------
   function renderDemand() {
     const summary = getDemandSummary();
-    const limit = loadDB().settings.demandLimit;
+    const policies = getPolicies();
+    const limit = policies.demandLimit;
     const suggestions = listSuggestions();
+    // NFR-12: for each topic, the approved tutors who could run the extra session, best first
+    const tutorsFor = topic => rankTutors(searchTutors('', '').filter(t =>
+      t.approvedSubjects.some(sub => sub.topics.some(tp => tp.toLowerCase() === topic.toLowerCase()))));
+    const row = topic => summary.find(r => r.topic.toLowerCase() === topic.toLowerCase());
     if (!state.patternTopic && summary.length) state.patternTopic = summary[0].topic;
     const pattern = state.patternTopic ? getAttendancePattern(state.patternTopic) : null;
 
@@ -197,11 +202,27 @@
         <div class="stack">
           <section class="card">
             <h2 class="mb-16">Demand limit</h2>
-            <form class="row" id="limit-form">
+            <form class="row" id="limit-form" novalidate>
               <input type="number" id="limit" min="1" max="100" value="${limit}" style="width:90px">
               <button class="btn" type="submit">Save limit</button>
             </form>
             <p class="hint">An extra session is suggested when unmet demand for a topic is above this number.</p>
+          </section>
+
+          <section class="card">
+            <h2 class="mb-16">Booking policies</h2>
+            <form id="policy-form" novalidate>
+              <div class="field">
+                <label for="cancel-hours">Learners can cancel up to … hours before a session</label>
+                <input type="number" id="cancel-hours" min="1" max="72" value="${policies.cancelHours}" style="width:90px">
+              </div>
+              <div class="field">
+                <label for="noshow-limit">Lower waiting-list priority after … missed sessions (last 30 days)</label>
+                <input type="number" id="noshow-limit" min="1" max="10" value="${policies.noShowLimit}" style="width:90px">
+              </div>
+              <button class="btn" type="submit">Save policies</button>
+            </form>
+            <p class="hint">Full sessions use a waiting list: first come, first served, and learners who often miss sessions go to the back. When a place opens, the first learner is booked automatically.</p>
           </section>
 
           <section class="card">
@@ -213,6 +234,12 @@
                   <span class="badge ${s.status === 'Accepted' ? 'badge-green' : s.status === 'Ignored' ? 'badge-outline' : 'badge-amber'}">${s.status}</span>
                 </div>
                 <div class="small muted">${s.demand} learners vs limit ${s.limit} · suggested ${fmtShortDate(s.createdAt)}</div>
+                ${s.status === 'Pending' ? (() => {
+                  const r = row(s.topic);
+                  const tutors = tutorsFor(s.topic).slice(0, 3);
+                  return `<div class="small mt-16" style="margin-top:6px"><strong>Why:</strong> ${s.demand} learners could not get a place (limit ${s.limit})${r ? `, ${r.waitingList} on waiting lists, ${r.tutorsAvailable} tutor${r.tutorsAvailable === 1 ? '' : 's'} available` : ''}.</div>
+                    <div class="small" style="margin-top:4px"><strong>Recommended tutors:</strong> ${tutors.length ? tutors.map(t => `<a href="tutor-profile.html?id=${t.tutorId}">${escapeHtml(t.name)}</a> <span class="muted">(${t.reasons.slice(0, 2).join(', ')})</span>`).join('; ') : 'no approved tutor teaches this topic yet – approve a tutor first.'}</div>`;
+                })() : ''}
                 ${s.status === 'Pending' ? `
                   <div class="row mt-16">
                     <button class="btn btn-sm" data-suggestion="${s.id}" data-decision="accepted">Accept</button>
@@ -271,7 +298,7 @@
     each('.decision-form', form => form.addEventListener('submit', e => {
       e.preventDefault();
       const status = form.querySelector('.decision-status').value;
-      act(() => recordDecision(form.dataset.id, user.id, form.querySelector('.decision-text').value, status), 'Decision recorded.');
+      if (tryAction(() => recordDecision(form.dataset.id, user.id, form.querySelector('.decision-text').value, status), alertBox, 'Decision recorded. The learner was notified.', { decision: '.decision-text' })) render();
     }));
 
     on('#check-demand', 'click', () => {
@@ -279,7 +306,16 @@
       showAlert(alertBox, created.length ? `${created.length} new suggestion(s) created.` : 'No topic is over the limit without a pending suggestion.', created.length ? 'success' : 'info');
       render();
     });
-    on('#limit-form', 'submit', e => { e.preventDefault(); act(() => setDemandLimit($('#limit').value), 'Demand limit saved.'); });
+    on('#limit-form', 'submit', e => {
+      e.preventDefault();
+      if (tryAction(() => setDemandLimit($('#limit').value), alertBox, 'Demand limit saved.', { limit: '#limit' })) render();
+    });
+    on('#policy-form', 'submit', e => {
+      e.preventDefault();
+      const ok = tryAction(() => { setCancellationHours($('#cancel-hours').value); setNoShowLimit($('#noshow-limit').value); },
+        alertBox, 'Booking policies saved. They apply to every session straight away.', { 'cancel-hours': '#cancel-hours', 'noshow-limit': '#noshow-limit' });
+      if (ok) render();
+    });
     on('#pattern-topic', 'change', e => { state.patternTopic = e.target.value; render(); });
     each('[data-suggestion]', b => b.addEventListener('click', () =>
       act(() => recordSuggestionDecision(b.dataset.suggestion, user.id, b.dataset.decision), 'Decision recorded.')));

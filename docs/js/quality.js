@@ -44,7 +44,7 @@ function getMissedSessionsReport(minimumMisses = 2) {
     if (!byUser[session.tutorId]) byUser[session.tutorId] = { userId: session.tutorId, misses: 0, lastMissed: null, sessions: [] };
     const row = byUser[session.tutorId];
     row.misses += 1;
-    row.sessions.push(session.title + ' (cancelled)');
+    row.sessions.push(session.title + (session.lateCancellation ? ' (late cancellation)' : ' (cancelled)'));
     if (!row.lastMissed || session.dateTime > row.lastMissed) row.lastMissed = session.dateTime;
   });
   return Object.values(byUser)
@@ -69,10 +69,19 @@ function recordComplaint(fromUserId, sessionId, description) {
   const user = requireRole(['learner', 'tutor']);
   requireSelf(user, fromUserId);
   const db = loadDB();
+  if (!sessionId) throw fieldError('session', 'Choose the session the complaint is about.');
   const session = findSession(db, sessionId);
+  // You can only complain about a session you booked or teach
+  const involved = session.tutorId === fromUserId ||
+    db.bookings.some(b => b.sessionId === sessionId && b.learnerId === fromUserId);
+  if (!involved) throw fieldError('session', 'You can only report a problem with a session you booked or teach.');
   const text = (description || '').trim();
-  if (text.length < 10) throw new Error('Describe the problem in at least 10 characters.');
-  if (text.length > 1000) throw new Error('Keep the description under 1000 characters.');
+  if (!text) throw fieldError('complaint', 'Describe the problem first.');
+  if (text.length < 10) throw fieldError('complaint', 'Describe the problem in at least 10 characters.');
+  if (text.length > 1000) throw fieldError('complaint', 'Keep the description under 1000 characters.');
+  if (db.complaints.some(c => c.fromUserId === fromUserId && c.sessionId === sessionId && c.status !== 'Resolved' && c.description === text)) {
+    throw new Error('You already sent this complaint. A coordinator will reply soon.');
+  }
   const complaint = {
     id: newId('c'), fromUserId, sessionId, description: text,
     date: new Date().toISOString(), status: 'Open',
@@ -93,7 +102,9 @@ function recordDecision(complaintId, coordinatorId, decision, newStatus = 'Resol
   const complaint = db.complaints.find(c => c.id === complaintId);
   if (!complaint) throw new Error('Complaint not found.');
   const text = (decision || '').trim();
-  if (!text) throw new Error('Write the decision first.');
+  if (!text) throw fieldError('decision', 'Write the decision first.');
+  if (text.length < 5) throw fieldError('decision', 'The decision must be at least 5 characters.');
+  if (text.length > 1000) throw fieldError('decision', 'Keep the decision under 1000 characters.');
 
   const entry = {
     id: newId('d'), complaintId, coordinatorId, decision: text,

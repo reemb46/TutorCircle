@@ -94,12 +94,13 @@
     });
     const formats = [...document.querySelectorAll('input[name="formats"]:checked')].map(c => c.value);
     const saved = tryAction(() => saveTutorProfile(user.id, subjects, topicTags, $('#experience').value, availability,
-      { programme: $('#programme').value, year: Number($('#year').value), formats }), alertBox, 'Profile saved.');
+      { programme: $('#programme').value, year: Number($('#year').value), formats }), alertBox, 'Profile saved.',
+      { subjects: '#subjects', topics: '.subject-topics', experience: '#experience', availability: '#avail', programme: '#programme', formats: 'input[name="formats"]' });
     if (saved) {
       renderStatus();
       $('#subjects').innerHTML = '';
       saved.subjects.forEach(s => addSubjectRow(s));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 })();

@@ -124,3 +124,55 @@ function applyFilters(results, filters = {}) {
   out = filterByGroupSize(out, filters.groupSize);
   return out;
 }
+
+/* NFR-12 ------------------------------------------------------------
+   Tutor recommendations explain their ranking. Each tutor gets points for:
+     - average learner rating (up to 5 points)
+     - attendance rate of their past sessions (up to 3 points)
+     - upcoming sessions that still have places (1 point each, max 3)
+     - weekly time slots they are available (0.25 each, max 2)
+   The tutor list is sorted by these points and each card shows why. */
+
+// Helper: the numbers behind a tutor's ranking
+function getTutorStats(db, tutorId) {
+  const sessions = db.sessions.filter(s => s.tutorId === tutorId && s.status === 'published');
+  const ids = sessions.map(s => s.id);
+  const ratings = db.feedback.filter(f => ids.includes(f.sessionId)).map(f => f.rating);
+  const records = db.attendance.filter(a => ids.includes(a.sessionId));
+  const upcomingOpen = sessions.filter(s => !hasStarted(s) &&
+    s.capacity - db.bookings.filter(b => b.sessionId === s.id && b.status === 'booked').length > 0).length;
+  const profile = db.tutorProfiles.find(p => p.tutorId === tutorId);
+  const slots = profile ? Object.values(profile.availability).flat().length : 0;
+  return {
+    averageRating: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null,
+    ratingCount: ratings.length,
+    attendanceRate: records.length ? records.filter(a => a.attended).length / records.length : null,
+    upcomingOpen,
+    slots,
+  };
+}
+
+// Sorts tutors best first and adds { stats, score, reasons } to each one
+function rankTutors(tutors) {
+  const db = loadDB();
+  return tutors.map(t => {
+    const stats = getTutorStats(db, t.tutorId);
+    const reasons = [];
+    let score = 0;
+    if (stats.averageRating !== null) {
+      score += stats.averageRating;
+      reasons.push(`rated ${stats.averageRating.toFixed(1)}/5 by ${stats.ratingCount} learner${stats.ratingCount === 1 ? '' : 's'}`);
+    } else {
+      reasons.push('no ratings yet');
+    }
+    if (stats.attendanceRate !== null) {
+      score += stats.attendanceRate * 3;
+      reasons.push(`${Math.round(stats.attendanceRate * 100)}% attendance`);
+    }
+    score += Math.min(stats.upcomingOpen, 3);
+    reasons.push(`${stats.upcomingOpen} upcoming session${stats.upcomingOpen === 1 ? '' : 's'} with places`);
+    score += Math.min(stats.slots * 0.25, 2);
+    reasons.push(`${stats.slots} free time slot${stats.slots === 1 ? '' : 's'} a week`);
+    return { ...t, stats, score: Math.round(score * 10) / 10, reasons };
+  }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}

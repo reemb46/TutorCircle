@@ -15,7 +15,7 @@
 
     <main class="content">
       <h1 class="page-title">Accounts</h1>
-      <p class="page-sub">Create coordinator and admin accounts, and see everyone who uses TutorCircle.</p>
+      <p class="page-sub">Create coordinator and admin accounts, assign roles and see everyone who uses TutorCircle.</p>
       <div id="alert"></div>
       <div class="grid-main">
         <section class="card">
@@ -37,7 +37,7 @@
             <h2 class="mb-16">Create an account</h2>
             <div class="field"><label for="c-name">Full name</label><input type="text" id="c-name" placeholder="Full name"></div>
             <div class="field"><label for="c-email">University email</label><input type="email" id="c-email" placeholder="name@aubh.edu.bh"></div>
-            <div class="field"><label for="c-password">Temporary password</label><input type="text" id="c-password" placeholder="At least 6 characters"></div>
+            <div class="field"><label for="c-password">Temporary password</label><input type="text" id="c-password" placeholder="8+ characters, a letter and a number"></div>
             <div class="field">
               <label for="c-role">Role</label>
               <select id="c-role">
@@ -50,9 +50,9 @@
             <button type="submit" class="btn btn-block">Create account</button>
           </form>
           <section class="card">
-            <h2 class="mb-16">Demo data</h2>
-            <p class="muted mb-16">Delete every change and restore the sample data.</p>
-            <button class="btn btn-danger btn-block" id="reset-btn">Reset demo data</button>
+            <h2 class="mb-16">Reset the system</h2>
+            <p class="muted mb-16">Delete every change and restore the starting data (sample sessions and accounts). Use this before a fresh demonstration.</p>
+            <button class="btn btn-danger btn-block" id="reset-btn">Reset all data</button>
           </section>
         </div>
       </div>

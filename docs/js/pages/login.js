@@ -32,9 +32,13 @@
     });
   });
 
+  // Which input belongs to each field name in an error (for the red border)
+  const loginFields = { email: '#login-email', password: '#login-password' };
+  const signupFields = { name: '#su-name', email: '#su-email', password: '#su-password', confirm: '#su-confirm', role: '#role-options' };
+
   loginForm.addEventListener('submit', e => {
     e.preventDefault();
-    const user = tryAction(() => logIn($('#login-email').value, $('#login-password').value), alertBox);
+    const user = tryAction(() => logIn($('#login-email').value, $('#login-password').value), alertBox, null, loginFields);
     if (user) location.href = homeFor(user.role);
   });
 
@@ -42,28 +46,27 @@
     e.preventDefault();
     const email = $('#su-email').value;
     const password = $('#su-password').value;
-    const user = tryAction(() => registerUser($('#su-name').value, email, password, chosenRole), alertBox);
+    const user = tryAction(() => {
+      // Check the confirmation after the other fields so the first error shown is the first field
+      if (!$('#su-name').value.trim() || !email.trim() || !password) return registerUser($('#su-name').value, email, password, chosenRole);
+      if (password !== $('#su-confirm').value) throw fieldError('confirm', 'The two passwords do not match.');
+      return registerUser($('#su-name').value, email, password, chosenRole);
+    }, alertBox, null, signupFields);
     if (user) {
       logIn(email, password);
       location.href = user.role === 'tutor' ? 'my-profile.html' : homeFor(user.role);
     }
   });
 
-  // Demo account buttons fill in the form
-  document.querySelectorAll('.demo-btn').forEach(btn => {
+  // Show / hide password buttons
+  document.querySelectorAll('.show-pass').forEach(btn => {
     btn.addEventListener('click', () => {
-      $('#login-email').value = btn.dataset.email;
-      $('#login-password').value = 'password123';
+      const input = document.getElementById(btn.dataset.target);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     });
-  });
-
-  $('#reset-link').addEventListener('click', e => {
-    e.preventDefault();
-    if (confirm('Delete all changes and restore the demo data?')) {
-      resetDB();
-      loadDB();
-      showAlert(alertBox, 'Demo data restored.', 'success');
-    }
   });
 
   showTab(getParam('tab') === 'signup' ? 'signup' : 'login');

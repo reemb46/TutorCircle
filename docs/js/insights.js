@@ -66,16 +66,84 @@ function leaveWaitingList(sessionId, learnerId) {
   const user = requireRole(['learner']);
   requireSelf(user, learnerId);
   const db = loadDB();
+  if (!db.waitingList.some(w => w.sessionId === sessionId && w.learnerId === learnerId)) {
+    throw new Error('You are not on the waiting list for this session.');
+  }
   db.waitingList = db.waitingList.filter(w => !(w.sessionId === sessionId && w.learnerId === learnerId));
   saveDB(db);
   return true;
 }
 
-// Helper: 1 = first in line, 0 = not on the list
+/* ---------- Waiting-list priority rule (Phase 2 feedback) ----------
+   When a session is full, learners join its waiting list.
+   1. First come, first served: whoever joined earlier is ahead.
+   2. Reliability: a learner who missed `noShowLimit` (default 2) or more
+      booked sessions in the last 30 days goes behind everyone else.
+   3. When a place opens (a learner cancels or the tutor adds places),
+      the first learner in this order is booked automatically and told.
+      Anyone who now has another session at the same time is skipped. */
+
+// Helper: how many booked sessions the learner missed in the last 30 days
+function countRecentNoShows(db, learnerId) {
+  const monthAgo = Date.now() - 30 * 24 * 3600000;
+  return db.attendance.filter(a => {
+    if (a.learnerId !== learnerId || a.attended) return false;
+    const s = db.sessions.find(x => x.id === a.sessionId);
+    return s && new Date(s.dateTime).getTime() >= monthAgo;
+  }).length;
+}
+
+// Helper: the waiting list of a session in priority order
+function orderedWaitingList(db, sessionId) {
+  const limit = db.settings.noShowLimit;
+  return db.waitingList.filter(w => w.sessionId === sessionId)
+    .map(w => {
+      const noShows = countRecentNoShows(db, w.learnerId);
+      return { ...w, noShows, lowerPriority: noShows >= limit };
+    })
+    .sort((a, b) => (a.lowerPriority - b.lowerPriority) || a.at.localeCompare(b.at));
+}
+
+// Helper (system, no role check): fills free places from the waiting list.
+// Called after a booking is cancelled or capacity goes up. Returns who got a place.
+function promoteFromWaitingList(db, session) {
+  const promoted = [];
+  if (session.status !== 'published' || hasStarted(session)) return promoted;
+  for (const entry of orderedWaitingList(db, session.id)) {
+    if (session.capacity - activeBookings(db, session.id).length <= 0) break;
+    const clash = findLearnerClash(db, entry.learnerId, session);
+    if (clash) {
+      addNotification(db, entry.learnerId, `A place opened on "${session.title}" but you were skipped because it clashes with "${clash.title}".`, `session.html?id=${session.id}`);
+      continue;
+    }
+    addBooking(db, session, entry.learnerId);
+    addNotification(db, entry.learnerId, `Good news! A place opened on "${session.title}" (${shortWhen(session)}) and you were booked automatically from the waiting list.`, `session.html?id=${session.id}`);
+    addNotification(db, session.tutorId, `${userName(db, entry.learnerId)} was booked on "${session.title}" from the waiting list.`, `workspace.html?id=${session.id}`);
+    promoted.push(entry.learnerId);
+  }
+  return promoted;
+}
+
+// Helper: 1 = first in line, 0 = not on the list (uses the priority rule)
 function getWaitingPosition(sessionId, learnerId) {
-  const list = loadDB().waitingList.filter(w => w.sessionId === sessionId)
-    .sort((a, b) => a.at.localeCompare(b.at));
-  return list.findIndex(w => w.learnerId === learnerId) + 1;
+  return orderedWaitingList(loadDB(), sessionId).findIndex(w => w.learnerId === learnerId) + 1;
+}
+
+// Helper: details of the learner's place on the waiting list (for the session page)
+function getWaitingInfo(sessionId, learnerId) {
+  const db = loadDB();
+  const list = orderedWaitingList(db, sessionId);
+  const index = list.findIndex(w => w.learnerId === learnerId);
+  return { position: index + 1, total: list.length, entry: index >= 0 ? list[index] : null, noShowLimit: db.settings.noShowLimit };
+}
+
+// Helper (workspace): the tutor or a coordinator sees the waiting list in order
+function listWaitingLearners(sessionId) {
+  const user = requireRole(['tutor', 'coordinator', 'admin']);
+  const db = loadDB();
+  const session = findSession(db, sessionId);
+  if (user.role === 'tutor') requireOwnSession(user, session);
+  return orderedWaitingList(db, sessionId).map((w, i) => ({ ...w, position: i + 1, name: userName(db, w.learnerId) }));
 }
 
 // Helper (no role check, used by the system): learners who wanted the topic but had no place
@@ -151,12 +219,43 @@ function getDemandSummary() {
   }).sort((a, b) => b.unmetDemand - a.unmetDemand || a.topic.localeCompare(b.topic));
 }
 
+/* Policies the coordinator can change ------------------------------ */
+
+function setCancellationHours(hours) {
+  const user = requireRole(['coordinator', 'admin']);
+  hours = Number(hours);
+  if (!Number.isInteger(hours) || hours < 1 || hours > 72) throw fieldError('cancel-hours', 'The cancellation window must be a whole number of hours from 1 to 72.');
+  const db = loadDB();
+  const old = db.settings.cancelHours;
+  db.settings.cancelHours = hours;
+  addAudit(db, user.id, 'Changed cancellation rule', `${old} → ${hours} hours before the session`);
+  saveDB(db);
+  return hours;
+}
+
+function setNoShowLimit(limit) {
+  const user = requireRole(['coordinator', 'admin']);
+  limit = Number(limit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10) throw fieldError('noshow-limit', 'The missed-sessions limit must be a whole number from 1 to 10.');
+  const db = loadDB();
+  const old = db.settings.noShowLimit;
+  db.settings.noShowLimit = limit;
+  addAudit(db, user.id, 'Changed waiting-list priority rule', `${old} → ${limit} missed sessions`);
+  saveDB(db);
+  return limit;
+}
+
+// Helper: current policy values (shown to every user on the session page)
+function getPolicies() {
+  return { ...loadDB().settings };
+}
+
 /* FR-18 ------------------------------------------------------------- */
 
 function setDemandLimit(limit) {
   const user = requireRole(['coordinator', 'admin']);
   limit = Number(limit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('The limit must be a whole number from 1 to 100.');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw fieldError('limit', 'The limit must be a whole number from 1 to 100.');
   const db = loadDB();
   const old = db.settings.demandLimit;
   db.settings.demandLimit = limit;

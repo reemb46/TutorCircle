@@ -4,14 +4,23 @@
    FR-11 Learners post questions and preparation notes.
    ===================================================================== */
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+// Files are saved inside the browser (localStorage holds about 5 MB in total),
+// so each file is limited to 2 MB and only common study formats are accepted.
+const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
+const ALLOWED_FILE_TYPES = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'png', 'jpg', 'jpeg', 'zip'];
 
-// Helper: keeps the file's name, size and type.
-// (The site has no server yet, so the file itself is not stored.)
+// Helper: checks a file and returns what is saved:
+// { name, size, type, dataUrl }. The page reads the file's contents
+// into dataUrl first (readFileForUpload in layout.js), so it can be downloaded later.
 function fileInfo(file) {
-  if (!file || !file.name) throw new Error('Choose a file to upload.');
-  if (file.size > MAX_FILE_SIZE) throw new Error('Files must be 10 MB or smaller.');
-  return { name: file.name, size: file.size || 0, type: file.type || '' };
+  if (!file || !file.name) throw fieldError('file', 'Choose a file to upload.');
+  const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+  if (!ALLOWED_FILE_TYPES.includes(ext)) {
+    throw fieldError('file', `This file type is not allowed. Use one of: ${ALLOWED_FILE_TYPES.join(', ')}.`);
+  }
+  if (!file.size) throw fieldError('file', 'This file is empty. Choose another file.');
+  if (file.size > MAX_FILE_SIZE) throw fieldError('file', 'Files must be 2 MB or smaller.');
+  return { name: file.name.slice(0, 120), size: file.size, type: file.type || '', dataUrl: file.dataUrl || '' };
 }
 
 // Helper: who may open a workspace - its tutor, booked learners, coordinators and admins
@@ -30,8 +39,9 @@ function addPost(db, session, kind, authorId, content) {
 
 function requireText(text, what) {
   const clean = (text || '').trim();
-  if (!clean) throw new Error(`Write your ${what} first.`);
-  if (clean.length > 1000) throw new Error(`Keep your ${what} under 1000 characters.`);
+  if (!clean) throw fieldError(what, `Write your ${what} first.`);
+  if (clean.length < 3) throw fieldError(what, `Your ${what} is too short.`);
+  if (clean.length > 1000) throw fieldError(what, `Keep your ${what} under 1000 characters.`);
   return clean;
 }
 
@@ -43,6 +53,7 @@ function uploadMaterial(sessionId, tutorId, file) {
   const db = loadDB();
   const session = findSession(db, sessionId);
   requireOwnSession(user, session);
+  if (session.status === 'cancelled') throw new Error('This session was cancelled.');
   const post = addPost(db, session, 'material', tutorId, { file: fileInfo(file) });
   activeBookings(db, sessionId).forEach(b => addNotification(db, b.learnerId,
     `New material in "${session.title}": ${post.file.name}`, `workspace.html?id=${sessionId}`));
@@ -56,6 +67,7 @@ function postAnnouncement(sessionId, tutorId, text) {
   const db = loadDB();
   const session = findSession(db, sessionId);
   requireOwnSession(user, session);
+  if (session.status === 'cancelled') throw new Error('This session was cancelled.');
   const post = addPost(db, session, 'announcement', tutorId, { text: requireText(text, 'announcement') });
   activeBookings(db, sessionId).forEach(b => addNotification(db, b.learnerId,
     `New announcement in "${session.title}": ${post.text}`, `workspace.html?id=${sessionId}`));
@@ -102,6 +114,22 @@ function answerQuestion(postId, tutorId, reply) {
   addNotification(db, post.authorId, `${user.name} answered your question in "${session.title}".`, `workspace.html?id=${session.id}`);
   saveDB(db);
   return post;
+}
+
+// Helper: delete a post. Rule: people delete their own posts; the tutor
+// can also remove anything in their own session's workspace.
+function deletePost(postId) {
+  const user = requireRole(['learner', 'tutor']);
+  const db = loadDB();
+  const post = db.posts.find(p => p.id === postId);
+  if (!post) throw new Error('This post no longer exists.');
+  const session = findSession(db, post.sessionId);
+  const isAuthor = post.authorId === user.id;
+  const isSessionTutor = user.role === 'tutor' && session.tutorId === user.id;
+  if (!isAuthor && !isSessionTutor) throw new Error('You can only delete your own posts.');
+  db.posts = db.posts.filter(p => p.id !== postId);
+  saveDB(db);
+  return true;
 }
 
 /* FR-10, FR-11 ------------------------------------------------------ */

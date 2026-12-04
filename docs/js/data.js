@@ -5,7 +5,7 @@
    created the first time the site opens.
    ===================================================================== */
 
-const DB_KEY = 'tutorcircle_db_v2';
+const DB_KEY = 'tutorcircle_db_v3';
 const SESSION_KEY = 'tutorcircle_current_user';
 
 // Subjects offered at the university (code -> name)
@@ -20,24 +20,68 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
 const SLOTS = ['10-12', '12-2', '2-4', '4-6'];
 const SLOT_HOURS = { '10-12': [10, 12], '12-2': [12, 14], '2-4': [14, 16], '4-6': [16, 18] };
 
+// Default rules. The coordinator can change them on the dashboard (Policies).
+const DEFAULT_SETTINGS = {
+  demandLimit: 3,     // FR-18: suggest an extra session when unmet demand is above this
+  cancelHours: 24,    // learners can cancel a booking until this many hours before it starts
+  noShowLimit: 2,     // learners with this many no-shows in 30 days get lower waiting-list priority
+};
+
+// Every collection the app uses. Missing ones are added when data is loaded.
+const COLLECTIONS = ['users', 'tutorProfiles', 'sessions', 'bookings', 'attendance', 'posts',
+  'notifications', 'submissions', 'feedback', 'complaints', 'decisions', 'auditLog',
+  'waitingList', 'searchLog', 'suggestions'];
+
+// Loads the saved data. If nothing is saved yet, or the saved data is
+// damaged, the sample data is created so the site never crashes.
 function loadDB() {
-  const raw = localStorage.getItem(DB_KEY);
-  if (!raw) {
-    const db = createSeedData();
+  let db = null;
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw) db = JSON.parse(raw);
+  } catch (err) {
+    db = null; // damaged data - start again below
+  }
+  if (!db || typeof db !== 'object' || !Array.isArray(db.users)) {
+    db = createSeedData();
     saveDB(db);
     return db;
   }
-  return JSON.parse(raw);
+  COLLECTIONS.forEach(name => { if (!Array.isArray(db[name])) db[name] = []; });
+  db.settings = { ...DEFAULT_SETTINGS, ...(db.settings || {}) };
+  return db;
 }
 
+// Saves the data. The browser only allows about 5 MB, so a clear
+// message is shown if it is full (usually because of big uploads).
 function saveDB(db) {
-  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+  } catch (err) {
+    throw new Error('The browser storage is full. Delete some uploaded files and try again.');
+  }
 }
 
 // Deletes everything and starts again with the sample data
 function resetDB() {
   localStorage.removeItem(DB_KEY);
   localStorage.removeItem(SESSION_KEY);
+}
+
+// Creates an error that also says which form field is wrong,
+// so the page can highlight that field (see tryAction in layout.js).
+function fieldError(field, message) {
+  const err = new Error(message);
+  err.field = field;
+  return err;
+}
+
+// Small helper to build a downloadable text file for the sample data
+function textFile(name, text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return { name, size: bytes.length, type: 'text/plain', dataUrl: 'data:text/plain;base64,' + btoa(binary) };
 }
 
 function newId(prefix) {
@@ -139,6 +183,10 @@ function createSeedData() {
     S({ id: 's_testing', tutorId: 'u_tutor2', title: 'Testing basics: unit tests', subject: 'SWEN 360', topics: ['Testing'],
         dateTime: at(8, 17), capacity: 3, locationOrLink: 'Room S-110',
         objectives: ['Write unit tests with assertions', 'Choose good test cases'] }),
+    // Starts in 5 hours - shows the cancellation rule (booking can no longer be cancelled)
+    S({ id: 's_soon', tutorId: 'u_tutor2', title: 'Quick review: use-case scenarios', subject: 'SWEN 360', topics: ['Use cases'],
+        dateTime: new Date(Math.ceil((now.getTime() + 5 * 3600000) / 900000) * 900000).toISOString(), duration: 45, capacity: 4, format: 'online',
+        locationOrLink: 'https://meet.google.com/quick-review', objectives: ['Write a main success scenario', 'Add extensions'] }),
     S({ id: 's_recursion', tutorId: 'u_tutor3', title: 'Recursion step by step', subject: 'CSCI 210', topics: ['Recursion'],
         type: 'individual', dateTime: at(6, 16, 30), capacity: 1, format: 'online', locationOrLink: 'https://teams.microsoft.com/l/meetup-join/demo',
         objectives: ['Trace recursive calls', 'Write a base case and recursive case'] }),
@@ -155,11 +203,13 @@ function createSeedData() {
 
   const B = (sessionId, learnerId, daysAgo, status = 'booked') => ({
     id: newId('b'), sessionId, learnerId, status, bookedAt: at(-daysAgo, 10),
-    reminders: { oneDay: true, oneHour: true, email: false }, remindersSent: [],
+    reminders: { oneDay: true, oneHour: true }, remindersSent: [],
   });
   const bookings = [
     B('s_uml', 'u_learner1', 3), B('s_uml', 'u_learner2', 4), B('s_uml', 'u_learner3', 4), B('s_uml', 'u_learner4', 2),
     B('s_usecase', 'u_learner2', 1),
+    B('s_recursion', 'u_learner2', 3),
+    B('s_soon', 'u_learner1', 2), B('s_soon', 'u_learner4', 2),
     B('s_testing', 'u_learner2', 5), B('s_testing', 'u_learner3', 5), B('s_testing', 'u_learner4', 4),
     B('s_past_class', 'u_learner1', 8), B('s_past_class', 'u_learner2', 8), B('s_past_class', 'u_learner3', 7),
     B('s_past_usecase', 'u_learner1', 12), B('s_past_usecase', 'u_learner3', 12),
@@ -179,21 +229,21 @@ function createSeedData() {
 
   const posts = [
     { id: 'p1', sessionId: 's_uml', kind: 'announcement', authorId: 'u_tutor1', text: 'Bring your laptops - we will draw diagrams live in draw.io.', createdAt: at(-1, 10) },
-    { id: 'p2', sessionId: 's_uml', kind: 'material', authorId: 'u_tutor1', file: { name: 'Sequence-diagram-cheatsheet.pdf', size: 1258291, type: 'application/pdf' }, createdAt: at(-2, 9) },
-    { id: 'p3', sessionId: 's_uml', kind: 'material', authorId: 'u_tutor1', file: { name: 'Practice-exercise-1.docx', size: 348160, type: '' }, createdAt: at(-2, 9, 5) },
+    { id: 'p2', sessionId: 's_uml', kind: 'material', authorId: 'u_tutor1', file: textFile('Sequence-diagram-cheatsheet.txt', 'SEQUENCE DIAGRAM CHEAT SHEET\n\n- Lifeline: a participant (object or actor)\n- Solid arrow: a call\n- Dashed arrow: a reply\n- alt: choose ONE of several options\n- opt: do it only IF a condition is true\n- loop: repeat while a condition is true\n'), createdAt: at(-2, 9) },
+    { id: 'p3', sessionId: 's_uml', kind: 'material', authorId: 'u_tutor1', file: textFile('Practice-exercise-1.txt', 'PRACTICE EXERCISE 1\n\nDraw a sequence diagram for logging in to TutorCircle:\n1. The user enters email and password\n2. The system checks the details\n3. Show what happens when the password is wrong (use alt)\n'), createdAt: at(-2, 9, 5) },
     { id: 'p4', sessionId: 's_uml', kind: 'question', authorId: 'u_learner2', text: 'When do we use an alt fragment instead of opt?', answered: false, createdAt: at(-1, 18) },
     { id: 'p5', sessionId: 's_uml', kind: 'question', authorId: 'u_learner3', text: 'Can we go over return messages?', answered: true, reply: 'Yes - we will start with them.', createdAt: at(-2, 20) },
     { id: 'p6', sessionId: 's_uml', kind: 'note', authorId: 'u_learner1', text: 'I re-read chapter 7 and drew the ATM example. Will bring questions on it.', createdAt: at(-1, 21) },
-    { id: 'p7', sessionId: 's_past_class', kind: 'material', authorId: 'u_tutor1', file: { name: 'Class-diagram-exercise.pdf', size: 512000, type: 'application/pdf' }, createdAt: at(-4, 9) },
+    { id: 'p7', sessionId: 's_past_class', kind: 'material', authorId: 'u_tutor1', file: textFile('Class-diagram-exercise.txt', 'CLASS DIAGRAM EXERCISE\n\nModel a library: Member, Book, Loan.\nShow multiplicities on every association.\n'), createdAt: at(-4, 9) },
   ];
 
   // Practice work with tutor comments (1.6)
   const submissions = [
     { id: 'sub_1', sessionId: 's_past_class', learnerId: 'u_learner1', title: 'Library system class diagram',
-      file: { name: 'class-diagram-v1.png', size: 245000, type: 'image/png' }, submittedAt: at(-2, 20),
+      file: textFile('library-class-diagram.txt', 'Member 1 --- * Loan * --- 1 Book\nMember: name, email\nBook: title, isbn\nLoan: date, dueDate\n'), submittedAt: at(-2, 20),
       comments: [{ tutorId: 'u_tutor1', comment: 'Good start! The association between Member and Loan should be one-to-many, and add multiplicities on both ends.', at: at(-1, 11) }] },
     { id: 'sub_2', sessionId: 's_past_class', learnerId: 'u_learner2', title: 'Class diagram attempt',
-      file: { name: 'hamad-classes.pdf', size: 180000, type: 'application/pdf' }, submittedAt: at(-1, 22), comments: [] },
+      file: textFile('hamad-classes.txt', 'Classes: Member, Book, Loan\n'), submittedAt: at(-1, 22), comments: [] },
   ];
 
   const feedback = [
@@ -208,9 +258,13 @@ function createSeedData() {
 
   // Demand data (1.8): two learners waiting for the full testing session,
   // and four learners searched for "Trees" but found no session.
+  // Waiting-list priority: on the full 1-to-1 recursion session Layla joined
+  // first, but she missed 3 sessions this month, so Omar is ahead of her.
   const waitingList = [
     { id: 'w_1', sessionId: 's_testing', learnerId: 'u_learner5', at: at(-2, 12) },
     { id: 'w_2', sessionId: 's_testing', learnerId: 'u_learner1', at: at(-1, 15) },
+    { id: 'w_3', sessionId: 's_recursion', learnerId: 'u_learner3', at: at(-2, 9) },
+    { id: 'w_4', sessionId: 's_recursion', learnerId: 'u_learner5', at: at(-1, 9) },
   ];
   const searchLog = ['u_learner1', 'u_learner2', 'u_learner4', 'u_learner5'].map((learnerId, i) =>
     ({ topic: 'Trees', learnerId, at: at(-(i + 1), 13) }));
@@ -224,6 +278,6 @@ function createSeedData() {
   return {
     users, tutorProfiles, sessions, bookings, attendance, posts, notifications,
     submissions, feedback, complaints, decisions: [], auditLog: [],
-    waitingList, searchLog, suggestions: [], settings: { demandLimit: 3 },
+    waitingList, searchLog, suggestions: [], settings: { ...DEFAULT_SETTINGS },
   };
 }

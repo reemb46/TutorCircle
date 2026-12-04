@@ -34,10 +34,13 @@ function submitPractice(sessionId, learnerId, file, title = '') {
   const booked = db.bookings.some(b => b.sessionId === sessionId && b.learnerId === learnerId && b.status === 'booked');
   if (!booked) throw new Error('You can only submit practice work for sessions you booked.');
 
+  if (session.status === 'cancelled') throw new Error('This session was cancelled.');
   const info = fileInfo(file);
+  const cleanTitle = (title || '').trim();
+  if (cleanTitle.length > 80) throw fieldError('title', 'The title must be 80 characters or less.');
   const sub = {
     id: newId('sub'), sessionId, learnerId,
-    title: (title || '').trim() || info.name,
+    title: cleanTitle || info.name,
     file: info, submittedAt: new Date().toISOString(), comments: [],
   };
   db.submissions.push(sub);
@@ -80,6 +83,18 @@ function viewSessionSubmissions(sessionId) {
     .map(s => decorateSubmission(db, s));
 }
 
+// Helper: a learner deletes their own submission, but only before the tutor commented
+function deleteSubmission(submissionId) {
+  const user = requireRole(['learner']);
+  const db = loadDB();
+  const sub = findSubmission(db, submissionId);
+  requireSelf(user, sub.learnerId);
+  if (sub.comments.length) throw new Error('This work already has tutor comments, so it can no longer be deleted.');
+  db.submissions = db.submissions.filter(s => s.id !== submissionId);
+  saveDB(db);
+  return true;
+}
+
 /* FR-13 ------------------------------------------------------------- */
 
 // Past sessions the learner booked (newest first), with attendance and feedback status
@@ -115,11 +130,13 @@ function leaveFeedback(sessionId, learnerId, rating, comment) {
     throw new Error('You already left feedback on this session.');
   }
   rating = Number(rating);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error('Choose a rating from 1 to 5.');
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw fieldError('rating', 'Choose a rating from 1 to 5 stars.');
+  const cleanComment = (comment || '').trim();
+  if (cleanComment.length > 1000) throw fieldError('feedback', 'Keep your comment under 1000 characters.');
   const session = findSession(db, sessionId);
   const entry = {
     id: newId('f'), sessionId, learnerId, rating,
-    comment: (comment || '').trim().slice(0, 1000), at: new Date().toISOString(),
+    comment: cleanComment, at: new Date().toISOString(),
   };
   db.feedback.push(entry);
   addNotification(db, session.tutorId, `New feedback (${rating}/5) on "${session.title}".`, `workspace.html?id=${sessionId}`);

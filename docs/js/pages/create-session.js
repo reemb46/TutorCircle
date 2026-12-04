@@ -70,9 +70,10 @@
 
   // Collects the form into the values createSession() needs
   function readForm(status) {
+    const start = $('#date').value && $('#time').value ? new Date(`${$('#date').value}T${$('#time').value}`) : null;
     return {
       type: state.type,
-      dateTime: $('#date').value && $('#time').value ? new Date(`${$('#date').value}T${$('#time').value}`).toISOString() : '',
+      dateTime: start && !isNaN(start.getTime()) ? start.toISOString() : '',
       objectives: [...document.querySelectorAll('.objective')].map(i => i.value),
       duration: Number($('#duration').value),
       capacity: Number($('#capacity').value),
@@ -105,12 +106,19 @@
       <button type="button" class="btn btn-block mt-16" disabled>Book a place</button>`;
   }
 
+  // Which input to highlight for each error (see markInvalid in layout.js)
+  const fields = {
+    title: '#title', subject: '#subject', topics: '#topics', type: '#type-options',
+    objectives: '#objectives .objective', date: '#date', duration: '#duration',
+    capacity: '#capacity', location: '#location', prep: '#prep',
+  };
+
   function save(status) {
     const f = readForm(status);
     const session = tryAction(() => editing
       ? updateSession(editing.id, { type: f.type, dateTime: f.dateTime, objectives: f.objectives, duration: f.duration, capacity: f.capacity, locationOrLink: f.locationOrLink, ...f.details })
       : createSession(user.id, f.type, f.dateTime, f.objectives, f.duration, f.capacity, f.locationOrLink, f.details),
-    alertBox);
+    alertBox, null, fields);
     if (!session) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     location.href = status === 'draft' ? 'my-sessions.html' : `workspace.html?id=${session.id}`;
   }
@@ -139,6 +147,12 @@
     $('#form-title').textContent = 'Edit session';
     document.title = 'Edit session · TutorCircle';
     $('#publish').textContent = editing.status === 'draft' ? 'Publish session' : 'Save changes';
+    // A published session cannot go back to being a draft
+    if (editing.status !== 'draft') $('#save-draft').hidden = true;
+    if (editing.status === 'cancelled' || hasStarted(editing)) {
+      showAlert(alertBox, 'This session can no longer be edited.', 'info');
+      $('#publish').disabled = true;
+    }
     $('#title').value = editing.title;
     $('#subject').value = editing.subject;
     state.topics = [...editing.topics];

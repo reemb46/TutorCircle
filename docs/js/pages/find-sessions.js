@@ -112,18 +112,22 @@
   function renderTutors(tutors) {
     $('#match-text').textContent = `${tutors.length} tutor${tutors.length === 1 ? '' : 's'} match`;
     $('#sort').hidden = true;
-    $('#tutor-filter-note').innerHTML = '';
     if (tutors.length === 0) {
+      $('#tutor-filter-note').innerHTML = '';
       $('#results').innerHTML = '<div class="empty">No tutors match your search.</div>';
       return;
     }
-    $('#results').innerHTML = tutors.map(t => `
+    // NFR-12: best match first, with the reasons shown on each card
+    const ranked = rankTutors(tutors);
+    $('#tutor-filter-note').innerHTML = '<p class="hint">Sorted by recommendation: rating, attendance, open sessions and free time. Each card shows why.</p>';
+    $('#results').innerHTML = ranked.map((t, i) => `
       <article class="result">
         <span class="avatar">${initials(t.name)}</span>
         <div class="result-body">
           <a class="result-title" href="tutor-profile.html?id=${t.tutorId}">${escapeHtml(t.name)}</a>
           <div class="meta">${escapeHtml(t.programme)} · Year ${escapeHtml(t.year)} · ${t.approvedSubjects.map(s => escapeHtml(s.code)).join(', ')}</div>
           <div class="badges">${t.approvedSubjects.flatMap(s => s.topics).map(tp => `<span class="badge badge-outline">${escapeHtml(tp)}</span>`).join('')}</div>
+          <div class="small muted mt-16" style="margin-top:6px">${i === 0 && ranked.length > 1 ? '<span class="badge badge-green">Top match</span> ' : ''}Why: ${t.reasons.join(' · ')}</div>
         </div>
         <a class="btn btn-outline" href="tutor-profile.html?id=${t.tutorId}">View profile</a>
       </article>`).join('');

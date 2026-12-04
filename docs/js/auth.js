@@ -19,23 +19,48 @@ function publicUser(user) {
   return rest;
 }
 
+// Input rules for accounts (each one has a clear error message)
+const EMAIL_DOMAIN = '@aubh.edu.bh';
+
+function validateName(name, field = 'name') {
+  if (!name) throw fieldError(field, 'Enter your full name.');
+  if (name.length < 2 || name.length > 60) throw fieldError(field, 'Name must be between 2 and 60 characters.');
+  if (!/^[A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF '.-]*$/.test(name)) {
+    throw fieldError(field, 'Name can only contain letters, spaces, apostrophes and hyphens.');
+  }
+}
+
+function validateEmail(email, field = 'email') {
+  if (!email) throw fieldError(field, 'Enter your university email.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fieldError(field, 'Enter a valid email address, e.g. name@aubh.edu.bh');
+  if (!email.endsWith(EMAIL_DOMAIN)) throw fieldError(field, `Use your university email ending in ${EMAIL_DOMAIN}`);
+}
+
+function validatePassword(password, field = 'password') {
+  if (!password) throw fieldError(field, 'Enter a password.');
+  if (password.length < 8 || password.length > 64) throw fieldError(field, 'Password must be 8 to 64 characters long.');
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    throw fieldError(field, 'Password must contain at least one letter and one number.');
+  }
+}
+
 function registerUser(name, email, password, role) {
-  name = (name || '').trim();
+  name = (name || '').trim().replace(/\s+/g, ' ');
   email = (email || '').trim().toLowerCase();
-  if (!name || !email || !password) throw new Error('Please fill in your name, email and password.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
-  if (password.length < 6) throw new Error('Password must be at least 6 characters.');
-  if (!ROLES.includes(role)) throw new Error('Choose a valid role.');
+  validateName(name);
+  validateEmail(email);
+  validatePassword(password);
+  if (!ROLES.includes(role)) throw fieldError('role', 'Choose a valid role.');
   // Learners and tutors sign up themselves. Coordinator and admin
   // accounts can only be created by an admin who is logged in.
   if (role === 'coordinator' || role === 'admin') {
     const current = getCurrentUser();
     if (!current || current.role !== 'admin') {
-      throw new Error('Coordinator and admin accounts are created by an admin.');
+      throw fieldError('role', 'Coordinator and admin accounts are created by an admin.');
     }
   }
   const db = loadDB();
-  if (db.users.some(u => u.email === email)) throw new Error('An account with this email already exists.');
+  if (db.users.some(u => u.email === email)) throw fieldError('email', 'An account with this email already exists. Log in instead.');
 
   const user = { id: newId('u'), name, email, passwordHash: hashPassword(password), role, createdAt: new Date().toISOString() };
   db.users.push(user);
@@ -51,12 +76,38 @@ function listUsers() {
   return loadDB().users.map(publicUser).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// US-02: an admin assigns roles. Rules: an admin cannot change their own
+// role, and there must always be at least one admin.
+function changeUserRole(userId, newRole) {
+  const admin = requireRole(['admin']);
+  if (!ROLES.includes(newRole)) throw new Error('Choose a valid role.');
+  if (userId === admin.id) throw new Error('You cannot change your own role.');
+  const db = loadDB();
+  const user = db.users.find(u => u.id === userId);
+  if (!user) throw new Error('User not found.');
+  if (user.role === newRole) throw new Error(`${user.name} is already a ${newRole}.`);
+  if (user.role === 'admin' && db.users.filter(u => u.role === 'admin').length <= 1) {
+    throw new Error('There must always be at least one admin.');
+  }
+  const oldRole = user.role;
+  user.role = newRole;
+  if (newRole === 'tutor' && !db.tutorProfiles.some(p => p.tutorId === userId)) {
+    db.tutorProfiles.push(emptyProfile(userId));
+  }
+  addAudit(db, admin.id, 'Changed role', `${user.name}: ${oldRole} → ${newRole}`);
+  addNotification(db, userId, `An admin changed your role from ${oldRole} to ${newRole}.`);
+  saveDB(db);
+  return publicUser(user);
+}
+
 function logIn(email, password) {
   email = (email || '').trim().toLowerCase();
+  if (!email) throw fieldError('email', 'Enter your university email.');
+  if (!password) throw fieldError('password', 'Enter your password.');
   const db = loadDB();
   const user = db.users.find(u => u.email === email);
-  if (!user || user.passwordHash !== hashPassword(password || '')) {
-    throw new Error('Wrong email or password.');
+  if (!user || user.passwordHash !== hashPassword(password)) {
+    throw fieldError('password', 'Wrong email or password. Check them and try again.');
   }
   localStorage.setItem(SESSION_KEY, user.id);
   return publicUser(user);

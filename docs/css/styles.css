@@ -282,13 +282,6 @@ input::placeholder, textarea::placeholder { color: #8A96AB; }
 .auth-foot { font-size: 12px; color: #B7C4DA; }
 .auth-main { display: grid; place-items: center; padding: 32px 16px; }
 .auth-card { width: 100%; max-width: 420px; }
-.demo-list { display: flex; flex-direction: column; gap: 6px; }
-.demo-btn {
-  display: flex; justify-content: space-between; align-items: center; width: 100%;
-  padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--white); font-size: 12px; color: var(--text); cursor: pointer; text-align: left;
-}
-.demo-btn:hover { border-color: var(--sky); background: var(--sky-tint); }
 
 /* ---------- Responsive (phones / small laptops) ---------- */
 @media (max-width: 1000px) {
@@ -332,3 +325,29 @@ input::placeholder, textarea::placeholder { color: #8A96AB; }
 @media (max-width: 760px) {
   .subject-row { grid-template-columns: 1fr; }
 }
+
+/* ---------- Phase 3 additions ---------- */
+
+/* A field with a problem gets a red border (set by markInvalid in layout.js) */
+.invalid, input.invalid, select.invalid, textarea.invalid { border-color: var(--red) !important; outline: 1px solid var(--red); }
+.options.invalid, .chips.invalid { border: 1px solid var(--red); border-radius: 6px; padding: 4px; }
+
+/* Show / hide password */
+.password-wrap { position: relative; }
+.password-wrap input { padding-right: 64px; }
+.show-pass {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  border: 0; background: none; color: var(--sky); font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 6px;
+}
+
+/* Rules box ("How the waiting list works") */
+details.policy { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; background: var(--page); }
+details.policy summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--navy); }
+details.policy ol { margin: 8px 0 0; padding-left: 18px; }
+
+button[disabled], .btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+.file-link { color: var(--sky); font-weight: 500; text-decoration: none; }
+.file-link:hover { text-decoration: underline; }
+.link-btn { border: 0; background: none; color: var(--red); font-size: 13px; cursor: pointer; padding: 0 4px; }
+.link-btn:hover { text-decoration: underline; }

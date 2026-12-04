@@ -15,11 +15,15 @@
         <span class="avatar">${initials(s.tutorName)}</span>
         <div class="result-body">
           <a class="result-title" href="session.html?id=${s.id}">${escapeHtml(s.title)}</a>
+          ${kind === 'cancelled' && s.cancelReason ? `<div class="small muted">Reason: ${escapeHtml(s.cancelReason)}</div>` : ''}
           <div class="meta">${escapeHtml(s.tutorName)} · ${escapeHtml(s.subject)} · ${fmtWhen(s)} · ${escapeHtml(placeLabel(s))}</div>
           <div class="badges">
             <span class="badge">${typeLabel(s)}</span>
             <span class="badge">${formatLabel(s)}</span>
             ${kind === 'cancelled' ? '<span class="badge badge-red">Cancelled by tutor</span>' : `<span class="badge badge-outline">Booked ${fmtShortDate(booking.bookedAt)}</span>`}
+            ${kind === 'upcoming' ? (canCancelBooking(s)
+              ? `<span class="badge badge-outline">Free cancellation until ${fmtDeadline(getCancelDeadline(s))}</span>`
+              : '<span class="badge badge-amber">Cancellation window closed</span>') : ''}
           </div>
         </div>
         <div class="row">
