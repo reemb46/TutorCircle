@@ -49,6 +49,12 @@ function loadDB() {
   }
   COLLECTIONS.forEach(name => { if (!Array.isArray(db[name])) db[name] = []; });
   db.settings = { ...DEFAULT_SETTINGS, ...(db.settings || {}) };
+  // Sample accounts added later are also added to data saved before
+  if (!db.users.some(u => u.id === 'u_learner6' || u.email === 'noor@aubh.edu.bh')) {
+    db.users.push({ id: 'u_learner6', name: 'Noor Alawadhi', email: 'noor@aubh.edu.bh', role: 'learner',
+      passwordHash: hashPassword('password123'), createdAt: new Date().toISOString() });
+    saveDB(db);
+  }
   return db;
 }
 
@@ -124,6 +130,7 @@ function createSeedData() {
     { id: 'u_learner3', name: 'Layla Faisal', email: 'layla@aubh.edu.bh', role: 'learner' },
     { id: 'u_learner4', name: 'Reem Jassim', email: 'reem@aubh.edu.bh', role: 'learner' },
     { id: 'u_learner5', name: 'Omar Yousif', email: 'omar@aubh.edu.bh', role: 'learner' },
+    { id: 'u_learner6', name: 'Noor Alawadhi', email: 'noor@aubh.edu.bh', role: 'learner' },
   ].map(u => ({ ...u, passwordHash: pw, createdAt: at(-60, 9) }));
 
   // Tutor profiles (1.2)
