@@ -130,6 +130,7 @@ function rejectTutor(tutorId) {
   const db = loadDB();
   const profile = findProfile(db, tutorId);
   profile.status = 'rejected';
+  profile.subjects.forEach(s => { if (s.status === 'pending') s.status = 'rejected'; });
   profile.decidedBy = user.id;
   profile.decidedAt = new Date().toISOString();
   addAudit(db, user.id, 'Rejected tutor', userName(db, tutorId));
