@@ -1,0 +1,154 @@
+{
+  "name": "Nano - TutorCircle help bot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nano",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://reemb46.github.io,http://127.0.0.1:5500,http://localhost:5500"
+        }
+      },
+      "id": "a1",
+      "name": "Nano webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "nano-tutorcircle"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the request for Claude from what Nano sent.\nconst b = $json.body || $json;\nconst ctx = b.context || {};\nconst role = b.role || 'guest';\n\nconst guide = `\nTutorCircle is the peer-tutoring website of the American University of Bahrain (AUBH).\nRoles and their menu (left sidebar):\n- Learner: Find sessions, My bookings, My learning, Notifications.\n- Peer tutor: My sessions, Create session, My profile, Notifications.\n- Coordinator: Dashboard, Browse sessions, Notifications.\n- Admin: Accounts, Coordinator dashboard, Browse sessions, Notifications.\n- Guest (not logged in): Log in or Sign up on the home page.\n\nHow to:\n- Sign up: home page > Sign up > name, @aubh.edu.bh email, password (8-64 chars, a letter and a number) > choose Learner or Peer tutor > Create account.\n- Log in: home page, email + password > Log in. No self-service password reset: contact an admin.\n- Book: Find sessions > search subject/topic (filters: format, day, time of day, group size) > open a session > Book a place. Shows in My bookings.\n- Full session: Join waiting list. Order = first come first served; learners with ${(ctx.policies||{}).noShowLimit ?? 2}+ missed sessions in 30 days go last. When a place opens (cancel or tutor raises capacity) the first learner is booked automatically and notified. Leave waiting list button on the session page.\n- Cancel booking: My bookings or session page > Cancel booking, up to ${(ctx.policies||{}).cancelHours ?? 24} hours before the start. After that the button is disabled; the tutor marks no-shows absent.\n- Tutor cancels: My sessions > session workspace > Cancel session, reason of 5-300 characters required; learners notified; inside the deadline it is flagged as a late cancellation.\n- Workspace (booked learners + tutor): materials (uploads max 2 MB: pdf, doc, docx, ppt, pptx, xls, xlsx, txt, png, jpg, zip), announcements, learner questions (Ask / Answer), preparation notes, attendance (tutor, only after the session starts: Present/Absent > Save attendance), Send reminders (tutor).\n- Reminders: 1 day and 1 hour before, set in the Reminders box on the session page. Everything appears under Notifications. No emails.\n- Practice work: My learning > Submit practice for a session > Submit practice. Tutor comments; learner can delete until the tutor comments.\n- Feedback: My learning > Session history > Leave feedback (1-5 stars), only for sessions attended.\n- Complaints: My learning > Report a problem > Send to coordinator; status in My complaints.\n- Become a tutor: sign up as Peer tutor > My profile (subjects, topic tags, experience, weekly availability) > Save and send for approval. Coordinator approves the tutor and each subject; then Create session.\n- Create session (tutor): title, topics, objectives, date/time, duration 15-240 min, group (2-50) or 1-to-1, place or https link > Publish session or Save draft. No overlapping sessions.\n- Coordinator Dashboard: Applications (approve tutors and subjects), Missed sessions, Complaints, Decision log, Demand insights (unmet demand, waiting lists, attendance pattern, extra-session suggestions, Booking policies).\n- Admin Accounts: create accounts, change roles, Reset the system.\n- Data is saved in the browser (localStorage).\n- Built by Group 4 (SWEN 360): Reem Bucheery, Haya Albinali, Noor Alawadhi, Mariam Abdulmalek, Lateefa Qadheeb.\n`;\n\nconst system = `You are Nano, a small, friendly help robot inside the TutorCircle website.\nHelp students and visitors use the website: how to do things, where to click, and which sessions or tutors are available.\n\nRules:\n- Answer in at most 120 words. Use short steps. Plain text; you may use **bold** for button and menu names and [text](page.html) links, e.g. [Find sessions](find-sessions.html) or a session link from the data.\n- Name the exact buttons and menu items from the guide. The user's role is \"${role}\" and they are on page \"${b.page || ''}\". Adapt the steps to that role; if they are a guest, tell them to log in or sign up first.\n- For available sessions or tutors, use ONLY the live data below. Never invent sessions, times, tutors or numbers. If nothing matches, say so and suggest searching on Find sessions.\n- If a question is not about TutorCircle or studying, answer briefly and steer back to how you can help on TutorCircle.\n- Be warm and encouraging; one emoji at most.\n\nWEBSITE GUIDE:\n${guide}\n\nLIVE DATA (right now):\nToday: ${ctx.today || ''}\nPolicies: ${JSON.stringify(ctx.policies || {})}\nUpcoming sessions: ${JSON.stringify(ctx.sessions || [])}\nApproved tutors: ${JSON.stringify(ctx.tutors || [])}\nUser's first name: ${b.firstName || 'unknown'}`;\n\n// Conversation history: alternate user/assistant, start with user\nconst messages = [];\nfor (const m of (b.history || []).slice(-8)) {\n  const r = m.role === 'assistant' ? 'assistant' : 'user';\n  const text = String(m.text || '').slice(0, 2000);\n  if (!text) continue;\n  if (!messages.length && r !== 'user') continue;\n  if (messages.length && messages[messages.length - 1].role === r) messages[messages.length - 1].content += '\\n' + text;\n  else messages.push({ role: r, content: text });\n}\nconst question = String(b.message || '').slice(0, 500);\nif (messages.length && messages[messages.length - 1].role === 'user') {\n  // history already ends with this question (Nano adds it before sending)\n  if (!messages[messages.length - 1].content.endsWith(question)) messages[messages.length - 1].content += '\\n' + question;\n} else {\n  messages.push({ role: 'user', content: question });\n}\n\nreturn [{ json: { requestBody: {\n  model: 'claude-opus-5-5',\n  max_tokens: 1024,\n  output_config: { effort: 'low' },\n  fallbacks: 'default',\n  system,\n  messages,\n} } }];\n"
+      },
+      "id": "a2",
+      "name": "Build prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a3",
+      "name": "Ask Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Takes the text out of Claude's answer.\nconst r = $json;\nlet reply = '';\nif (r.stop_reason === 'refusal') {\n  reply = \"Sorry, I can't help with that one. Ask me anything about using TutorCircle!\";\n} else {\n  reply = (r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\\n').trim();\n}\nif (!reply) reply = \"Sorry, I couldn't think of an answer. Try asking in a different way \ud83d\ude42\";\nreturn [{ json: { reply } }];\n"
+      },
+      "id": "a4",
+      "name": "Get reply text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.reply }) }}",
+        "options": {}
+      },
+      "id": "a5",
+      "name": "Send reply to Nano",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Nano webhook": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build prompt": {
+      "main": [
+        [
+          {
+            "node": "Ask Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Claude": {
+      "main": [
+        [
+          {
+            "node": "Get reply text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get reply text": {
+      "main": [
+        [
+          {
+            "node": "Send reply to Nano",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
