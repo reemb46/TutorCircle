@@ -702,7 +702,7 @@ const NANO_CONFIG = Object.assign({
     /* --- voice in (speech to text) --- */
     const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     const mic = $n('.nano-mic');
-    let rec = null, listening = false, finalText = '';
+    let rec = null, listening = false, finalText = '', userStopped = false;
     if (!Rec) {
       mic.title = 'Voice input works in Chrome or Edge';
       mic.classList.add('unsupported');
