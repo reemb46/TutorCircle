@@ -702,7 +702,7 @@ const NANO_CONFIG = Object.assign({
     /* --- voice in (speech to text) --- */
     const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     const mic = $n('.nano-mic');
-    let rec = null, listening = false, finalText = '';
+    let rec = null, listening = false, finalText = '', userStopped = false;
     if (!Rec) {
       mic.title = 'Voice input works in Chrome or Edge';
       mic.classList.add('unsupported');
@@ -718,7 +718,8 @@ const NANO_CONFIG = Object.assign({
       rec = new Rec();
       rec.lang = 'en-US';
       rec.interimResults = true;
-      rec.continuous = false;
+      rec.continuous = true;
+      userStopped = false;
       finalText = '';
       voiceBox.hidden = false;
       root.classList.add('listening');
@@ -732,12 +733,14 @@ const NANO_CONFIG = Object.assign({
         }
         $n('.nano-voice-text').textContent = '“' + (finalText + interim).trim() + '”';
       };
-      rec.onerror = e => {
+       rec.onerror = e => {
+       if (e.error === 'not-allowed') userStopped = true;
         const msg = e.error === 'not-allowed' ? 'Microphone permission was blocked. Allow the mic in your browser to talk to me.'
           : e.error === 'no-speech' ? "I didn't hear anything. Tap the mic and try again." : 'Voice stopped: ' + e.error;
         $n('.nano-voice-state').textContent = msg;
       };
-      rec.onend = () => {
+        rec.onend = () => {
+        if (!userStopped) { try { rec.start(); return; } catch (e) { /* could not restart */ } }
         listening = false;
         root.classList.remove('listening');
         const said = finalText.trim();
@@ -750,7 +753,8 @@ const NANO_CONFIG = Object.assign({
       try { rec.start(); listening = true; } catch (e) { voiceBox.hidden = true; root.classList.remove('listening'); }
     }
     function stopListening() {
-      if (rec && listening) { try { rec.stop(); } catch (e) { /* already stopped */ } }
+       userStopped = true;
+       if (rec && listening) { try { rec.stop(); } catch (e) { /* already stopped */ } }
       voiceBox.hidden = true;
       root.classList.remove('listening');
     }
