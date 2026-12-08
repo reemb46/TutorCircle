@@ -3,7 +3,7 @@
   // Already logged in? Go straight to the home page for this role.
   const existing = getCurrentUser();
   if (existing) {
-    location.href = homeFor(existing.role);
+    location.replace(homeFor(existing.role));
     return;
   }
 
@@ -33,13 +33,24 @@
   });
 
   // Which input belongs to each field name in an error (for the red border)
+  // Never show an old email or password when the page comes back (for example
+  // with the Back button after log out). Empty both forms every time it is shown.
+  window.addEventListener('pageshow', () => {
+    if (getCurrentUser()) return location.replace(homeFor(getCurrentUser().role));
+    loginForm.reset();
+    signupForm.reset();
+  });
+
   const loginFields = { email: '#login-email', password: '#login-password' };
   const signupFields = { name: '#su-name', email: '#su-email', password: '#su-password', confirm: '#su-confirm', role: '#role-options' };
 
   loginForm.addEventListener('submit', e => {
     e.preventDefault();
     const user = tryAction(() => logIn($('#login-email').value, $('#login-password').value), alertBox, null, loginFields);
-    if (user) location.href = homeFor(user.role);
+    if (user) {
+      loginForm.reset();
+      location.replace(homeFor(user.role));
+    }
   });
 
   signupForm.addEventListener('submit', e => {
@@ -54,7 +65,8 @@
     }, alertBox, null, signupFields);
     if (user) {
       logIn(email, password);
-      location.href = user.role === 'tutor' ? 'my-profile.html' : homeFor(user.role);
+      signupForm.reset();
+      location.replace(user.role === 'tutor' ? 'my-profile.html' : homeFor(user.role));
     }
   });
 
