@@ -39,9 +39,14 @@ function homeFor(role) {
 function initPage(feature) {
   const user = getCurrentUser();
   if (!user) {
-    location.href = 'index.html';
+    location.replace('index.html');
     return null;
   }
+  // After log out, the Back button can show an old copy of this page.
+  // Check again whenever the page is shown, and leave if no one is logged in.
+  window.addEventListener('pageshow', () => {
+    if (!getCurrentUser()) location.replace('index.html');
+  });
   if (feature && !canAccess(user.role, feature)) {
     location.href = homeFor(user.role);
     return null;
@@ -80,7 +85,7 @@ function renderSidebar(user) {
   document.getElementById('logout-link').addEventListener('click', e => {
     e.preventDefault();
     logOut();
-    location.href = 'index.html';
+    location.replace('index.html');
   });
 }
 
